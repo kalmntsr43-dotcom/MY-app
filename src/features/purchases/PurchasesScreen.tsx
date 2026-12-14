@@ -1,6 +1,6 @@
 import { InvoiceImport, type ImportedDraft } from './InvoiceImport'
 import { InlinePurchaseProduct } from './InlinePurchaseProduct'
-import { importedPurchaseKey } from './invoiceImport'
+import { importedPurchaseKey, normalizeSupplierInvoiceReference } from './invoiceImport'
 import { useReadSnapshot } from '../../components/useReadSnapshot'
 import { loadPurchaseSnapshot, emptySnapshot } from './loadPurchaseSnapshot'
 import { useScopedFlag } from '../../components/useScopedFlag'
@@ -290,7 +290,7 @@ export function PurchasesScreen({ store }: Props) {
     actionLock.current=true;setSaving(true)
     try {
       const key=await importedPurchaseKey(store.id,draft.supplierId,draft.reference)
-      const duplicate=await db.purchases.where('idempotencyKey').equals(key).filter(p=>p.storeId===store.id).first()
+      const duplicate=await db.purchases.where('storeId').equals(store.id).filter(p=>p.idempotencyKey===key||(p.supplierId===draft.supplierId&&p.supplierInvoiceReferenceNormalized===normalizeSupplierInvoiceReference(draft.reference))).first()
       if(duplicate)throw new Error('رقم فاتورة المورد مسجل بالفعل؛ راجع سجل الشراء')
     }finally{actionLock.current=false;setSaving(false)}
     setImportReference(draft.reference);setImportSupplier(draft.supplierId);setImportTotal(draft.total)
@@ -374,6 +374,7 @@ export function PurchasesScreen({ store }: Props) {
     return createArabicPdf({
       storeName: store.name, title, reference: purchase.id.slice(0, 8), date: purchase.dateKey, rows,
       totals: [
+        ...(purchase.supplierInvoiceReference?[{label:'رقم فاتورة المورد',value:purchase.supplierInvoiceReference}]:[]),
         { label: 'إجمالي الفاتورة', value: formatMoney(purchase.total), emphasis: true },
         { label: 'المدفوع نقداً', value: formatMoney(purchase.cashPaid) },
         { label: 'المتبقي للمورد', value: formatMoney(purchase.creditPaid), emphasis: true },
@@ -396,6 +397,7 @@ export function PurchasesScreen({ store }: Props) {
     win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${printCss}</style></head><body>
       <h1>${escapeHtml(store.name)}</h1><p class="muted">${title} · رقم ${escapeHtml(purchase.id.slice(0, 8))}</p>
       <p class="muted">المورد: ${escapeHtml(supplierName)} · التاريخ: ${escapeHtml(purchase.dateKey)}</p>
+      ${purchase.supplierInvoiceReference?`<p class="muted">رقم فاتورة المورد: ${escapeHtml(purchase.supplierInvoiceReference)}</p>`:''}
       ${purchase.status === 'cancelled' ? '<p class="cancelled">هذه الفاتورة ملغاة ولا تمثل شراءً سارياً.</p>' : ''}
       <table><thead><tr><th>الصنف</th><th>الكمية / تكلفة الوحدة</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="totals"><div class="line grand"><span>إجمالي الفاتورة</span><strong>${formatMoney(purchase.total)}</strong></div><div class="line"><span>المدفوع نقداً</span><strong>${formatMoney(purchase.cashPaid)}</strong></div><div class="line"><span>المتبقي للمورد</span><strong>${formatMoney(purchase.creditPaid)}</strong></div></div>
@@ -648,6 +650,7 @@ export function PurchasesScreen({ store }: Props) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-bold text-slate-900">{supplierNames.get(purchase.supplierId ?? '') ?? 'مورد غير مسجل'}</p>
+                    {purchase.supplierInvoiceReference&&<p className="text-xs">رقم فاتورة المورد: <bdi>{purchase.supplierInvoiceReference}</bdi></p>}
                     <p className="mt-1 text-xs text-slate-500">{purchase.dateKey} · {purchase.lines.length} سطر · {purchase.status === 'confirmed' ? 'مؤكدة' : 'ملغاة'}</p>
                   </div>
                   <strong className="text-lg tabular-nums text-slate-900">{formatMoney(purchase.total)}</strong>

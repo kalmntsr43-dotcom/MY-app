@@ -135,6 +135,8 @@ function normalizeRecord(
   mappings: Map<string, string>,
 ): Row {
   const raw = row(camelize(change.rowData), change.entityType)
+  const checkedFields=change.entityType==='customer'||change.entityType==='supplier'||change.entityType==='cashAccount'?['balance']:change.entityType==='debt'?['originalAmount','remainingAmount']:[]
+  for(const field of checkedFields)if(raw[field]!=null&&!Number.isSafeInteger(raw[field]))throw new Error('قيمة الرصيد السحابي تتجاوز الدقة الحسابية الآمنة؛ أوقفنا المزامنة')
   const createdAt = typeof raw.createdAt === 'string' ? raw.createdAt : change.rowData.created_at as string
   if (typeof createdAt !== 'string' || !createdAt) {
     throw new Error(`السجل ${change.entityType} لا يحتوي تاريخ إنشاء صالحاً.`)

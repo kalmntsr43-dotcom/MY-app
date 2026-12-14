@@ -159,7 +159,8 @@ begin
   exception when insufficient_privilege then
     v_insert_ok := false;
   end;
-  if v_insert_ok <> (v_role='owner') then
+  -- Membership writes now require the authorized staff RPC for every role.
+  if v_insert_ok then
     raise exception 'phase15_membership_write_policy_mismatch';
   end if;
 

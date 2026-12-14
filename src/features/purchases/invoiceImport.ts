@@ -1,3 +1,5 @@
+import { normalizeSupplierInvoiceReference } from '../../domain/supplierInvoiceReference'
+export { normalizeSupplierInvoiceReference } from '../../domain/supplierInvoiceReference'
 import { csvRows } from '../../domain/products'
 import { parseIntegerAmount, sumSafeIntegers } from '../../domain/money'
 import { multiply, positive, units } from '../../domain/pharmacy'
@@ -91,9 +93,6 @@ export function checkInvoiceTotal(lines: {total:number}[], declared: string) {
 
 /** One stable purchase key for a confirmed supplier reference on every device.
  * Uses the existing purchase idempotency contract; no new ledger operation. */
-export function normalizeSupplierInvoiceReference(reference:string):string {
-  return reference.normalize('NFKC').trim().toLowerCase().replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)-(d.charCodeAt(0)>=0x6f0?0x6f0:0x660)))
-}
 export async function importedPurchaseKey(storeId:string,supplierId:string,reference:string):Promise<string>{
   if(!storeId||!supplierId||!reference.trim())throw new Error('حدد المحل والمورد ورقم الفاتورة')
   const input=JSON.stringify(['purchase-invoice-v1',storeId,supplierId,normalizeSupplierInvoiceReference(reference)])

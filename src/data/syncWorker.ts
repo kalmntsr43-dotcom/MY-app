@@ -639,8 +639,10 @@ async function applyEvent(event: SyncOutboxRecord, verify?: WorkspaceAccessCheck
       : null
     invoiceMovementPlan = planInvoiceMovements('purchase', event.storeId, purchase, payload)
     entityType = 'purchase'
-    functionName = 'apply_purchase_sync_event'
+    const supplierInvoiceReference=purchase.supplierInvoiceReference==null?undefined:requiredString(purchase.supplierInvoiceReference,'رقم فاتورة المورد')
+    functionName = supplierInvoiceReference ? 'apply_purchase_reference_sync_event' : 'apply_purchase_sync_event'
     args = {
+      ...(supplierInvoiceReference?{p_supplier_invoice_reference:supplierInvoiceReference}:{}),
       p_store_id: event.storeId,
       p_local_purchase_id: localId,
       p_local_debt_id: localDebt,

@@ -69,6 +69,7 @@ function mapSaleLine(raw: Row): Sale['lines'][number] {
     lineTotal: number(raw.lineTotal, 'إجمالي سطر البيع'),
     cost: number(raw.cost, 'تكلفة السطر'),
     costKnown: raw.costKnown === true,
+    ...(Array.isArray(raw.lotAllocations)?{lotAllocations:raw.lotAllocations}:{}),
   }
 }
 
@@ -83,6 +84,7 @@ function mapPurchaseLine(raw: Row): Purchase['lines'][number] {
     enteredUnit: text(raw.enteredUnit, 'وحدة الشراء') as Purchase['lines'][number]['enteredUnit'],
     conversionFactorSnapshot: raw.conversionFactorSnapshot == null ? undefined : number(raw.conversionFactorSnapshot, 'معامل التحويل'),
     unitCost: number(raw.unitCost, 'تكلفة الشراء'),
+    ...(typeof raw.expiryDate==='string'?{expiryDate:raw.expiryDate}:{}),
     lineTotal: number(raw.lineTotal, 'إجمالي سطر الشراء'),
   }
 }
@@ -157,8 +159,8 @@ export async function hydrateEmptyStoreFromSnapshot(
   const get = (type: string) => grouped.get(type) ?? []
   const products = get('product').map((row) => normalizeProductOptionals(base(row, snapshot.storeId)) as unknown as Product)
   const productVariants = get('productVariant').map((row) => base(row, snapshot.storeId) as unknown as ProductVariant)
-  const customers = get('customer').map((row) => base(row, snapshot.storeId) as unknown as Customer)
-  const suppliers = get('supplier').map((row) => base(row, snapshot.storeId) as unknown as Supplier)
+  const customers = get('customer').map((row) => ({...base(row,snapshot.storeId),balance:number(row.balance,'رصيد العميل')}) as unknown as Customer)
+  const suppliers = get('supplier').map((row) => ({...base(row,snapshot.storeId),balance:number(row.balance,'رصيد المورد')}) as unknown as Supplier)
   const productIds = new Set(products.map((item) => item.id))
   const customerIds = new Set(customers.map((item) => item.id))
   const supplierIds = new Set(suppliers.map((item) => item.id))
@@ -177,6 +179,7 @@ export async function hydrateEmptyStoreFromSnapshot(
   const debts = get('debt').map((row) => ({
     ...base(row, snapshot.storeId),
     partyId: row.partyType === 'customer' ? row.customerId : row.supplierId,
+    originalAmount:number(row.originalAmount,'أصل الدين'),remainingAmount:number(row.remainingAmount,'متبقي الدين'),
   }) as unknown as Debt)
   const payments = get('payment').map((row) => ({
     ...base(row, snapshot.storeId),

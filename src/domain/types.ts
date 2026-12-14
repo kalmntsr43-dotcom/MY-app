@@ -122,6 +122,8 @@ export interface SaleLine {
   lineTotal: number
   cost: number
   costKnown: boolean
+  /** Authoritative cloud lot trace metadata; not a second stock ledger. */
+  lotAllocations?: unknown[]
 }
 
 export interface Sale extends BaseRecord {
@@ -163,11 +165,14 @@ export interface PurchaseLine {
   conversionFactorSnapshot?: number
   unitCost: number
   lineTotal: number
+  expiryDate?: string | null
 }
 
 export interface Purchase extends BaseRecord {
   dateKey: string
   supplierId?: EntityId
+  supplierInvoiceReference?: string | null
+  supplierInvoiceReferenceNormalized?: string | null
   lines: PurchaseLine[]
   total: number
   cashPaid: number
@@ -185,6 +190,7 @@ export interface Debt extends BaseRecord {
   dateKey: string
   settled: boolean
   note?: string | null
+  isOpeningDebt?: boolean
 }
 
 export interface Payment extends BaseRecord {

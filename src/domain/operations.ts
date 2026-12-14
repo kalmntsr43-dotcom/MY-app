@@ -1,3 +1,4 @@
+import { normalizeSupplierInvoiceReference } from './supplierInvoiceReference'
 import { db } from '../data/db'
 import { enqueueSyncEvent } from '../data/syncOutbox'
 import { adenDateKey } from './ledger'
@@ -45,6 +46,7 @@ export interface SaleInput {
 export interface PurchaseInput {
   storeId: EntityId
   supplierId?: EntityId
+  importReference?: string
   lines: PurchaseLineInput[]
   cashPaid: number
   creditPaid: number
@@ -576,6 +578,9 @@ export async function createSale(input: SaleInput): Promise<Sale> {
 }
 
 export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
+  const originalReference=input.importReference?.trim()
+  const normalizedReference=originalReference?normalizeSupplierInvoiceReference(originalReference):undefined
+  if(input.importReference!==undefined&&(!input.supplierId||!normalizedReference||!originalReference||originalReference.length>100))throw new Error('رقم فاتورة المورد غير صالح')
   const operationDate = input.dateKey ?? adenDateKey()
   if (input.lines.length === 0) throw new Error('يجب إضافة صنف واحد على الأقل')
   if (!Number.isSafeInteger(input.cashPaid) || !Number.isSafeInteger(input.creditPaid) || input.cashPaid < 0 || input.creditPaid < 0) {
@@ -607,6 +612,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       })).then((matches) => matches.every(Boolean))
       if (!sameLines ||
           existing.supplierId !== input.supplierId ||
+          (existing.supplierInvoiceReferenceNormalized??undefined)!==normalizedReference ||
           existing.cashPaid !== input.cashPaid ||
           existing.creditPaid !== input.creditPaid ||
           (input.dateKey !== undefined && existing.dateKey !== input.dateKey)) {
@@ -617,6 +623,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
     await assertDayOpen(input.storeId, operationDate)
 
     const dateKey = operationDate
+    if(normalizedReference && await db.purchases.where('storeId').equals(input.storeId).filter(p=>p.supplierId===input.supplierId&&p.supplierInvoiceReferenceNormalized===normalizedReference).first())throw new Error('رقم فاتورة المورد مسجل بالفعل')
     const lineTotals = input.lines.map((line) => line.unit === 'gram' ? calculatePerKilogramLineTotal(line.quantity, line.unitCost) : line.quantity * line.unitCost)
     const total = lineTotals.reduce((sum, amount) => sum + amount, 0)
     if (lineTotals.some((amount) => !Number.isSafeInteger(amount)) || !Number.isSafeInteger(total)) throw new Error('إجمالي فاتورة الشراء يتجاوز الحد المالي المسموح')
@@ -693,7 +700,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       persistedLines.push({ lineId: uuid(), productId: line.productId, variantId: variant?.id, variantLabelSnapshot: variant ? variantSnapshotLabel(variant) : undefined, quantity: stockQuantity, enteredQuantity: line.quantity, enteredUnit, conversionFactorSnapshot: enteredUnit === 'carton' ? product.unitsPerCarton : undefined, unitCost: line.unitCost, lineTotal })
     }
 
-    const purchase: Purchase = { ...base(input.storeId), dateKey, supplierId: input.supplierId, lines: persistedLines, total, cashPaid: input.cashPaid, creditPaid: input.creditPaid, status: 'confirmed', idempotencyKey: input.idempotencyKey }
+    const purchase: Purchase = { ...base(input.storeId), dateKey, supplierId: input.supplierId, ...(originalReference?{supplierInvoiceReference:originalReference,supplierInvoiceReferenceNormalized:normalizedReference}:{}), lines: persistedLines, total, cashPaid: input.cashPaid, creditPaid: input.creditPaid, status: 'confirmed', idempotencyKey: input.idempotencyKey }
     await db.purchases.put(purchase)
     for (const [index, line] of persistedLines.entries()) {
       await db.stockMovements.put({ ...base(input.storeId), dateKey, productId: line.productId, variantId: line.variantId, type: 'purchase', quantityChange: line.quantity, costImpact: line.lineTotal, carryingValueImpact: purchaseCarryingChanges[index], referenceId: purchase.id, sourceLineId: line.lineId })

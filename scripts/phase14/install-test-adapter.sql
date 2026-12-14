@@ -356,7 +356,11 @@ begin
     select count(*) into v_count from public.stock_movements where store_id=v_store_id and product_id=v_product_id;
     if v_count<>2 then raise exception 'sale_purchase_stock_movement_count_mismatch'; end if;
     select count(*) into v_count from public.cash_movements where store_id=v_store_id;
-    if v_count<>3 then raise exception 'sale_purchase_cash_movement_count_mismatch'; end if;
+    if v_count<>4 then raise exception 'sale_purchase_cash_movement_count_mismatch'; end if;
+    select count(*) into v_count from public.cash_movements where store_id=v_store_id and movement_type='opening' and amount=1000 and direction='in';
+    if v_count<>1 then raise exception 'sale_purchase_opening_movement_mismatch'; end if;
+    select balance into v_remaining from public.suppliers where store_id=v_store_id and id=v_supplier_id;
+    if v_remaining<>0 then raise exception 'supplier_balance_not_fully_settled'; end if;
     select count(*) into v_count from public.audit_logs where store_id=v_store_id;
     if v_count<3 then raise exception 'sale_purchase_audit_log_count_mismatch'; end if;
     select balance into v_cash from public.cash_accounts where store_id=v_store_id;

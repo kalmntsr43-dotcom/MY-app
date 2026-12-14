@@ -33,6 +33,7 @@ export function historicalDebtBalances(input:{
       const byInvoice=new Map<string,Debt[]>()
       for(const d of debts){
         if(!validDate(d.dateKey)||!validMoney(d.originalAmount)||!validMoney(d.remainingAmount)||d.remainingAmount>d.originalAmount||d.settled!==(d.remainingAmount===0)||!parties.some(p=>p.id===d.partyId)) return null
+        if(d.isOpeningDebt===true)continue
         const invoice=invoiceById.get(d.referenceId)
         if(!invoice){if(d.referenceId!==input.storeId)return null;continue}
         if(invoice.partyId!==d.partyId||invoice.dateKey!==d.dateKey)return null

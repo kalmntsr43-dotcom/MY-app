@@ -93,13 +93,17 @@ insert into public.debts(id,store_id,party_type,customer_id,reference_id,origina
 values (:'debt_customer'::uuid,:'store_debt'::uuid,'customer',:'customer_debt'::uuid,:'customer_reference'::uuid,100,100,current_date,false);
 
 insert into public.suppliers(id,store_id,name,balance)
-values (:'supplier_mix'::uuid,:'store_mix'::uuid,'PHASE14 settlement supplier',100);
+values (:'supplier_mix'::uuid,:'store_mix'::uuid,'PHASE14 settlement supplier',0);
 
 insert into public.cash_accounts(store_id,balance,opening_balance,opened_date_key)
 values
   (:'store_last'::uuid,0,0,current_date),
   (:'store_debt'::uuid,0,0,current_date),
   (:'store_mix'::uuid,1000,1000,current_date);
+
+-- Consistent opening ledger; this is a fixture, not a purchase/settlement event.
+insert into public.cash_movements(store_id,date_key,movement_type,amount,direction,description,idempotency_key,created_by)
+values (:'store_mix'::uuid,current_date,'opening',1000,'in','PHASE14 opening fixture','phase14-opening-'||:'run_id',:'PHASE14_USER_A_ID'::uuid);
 
 insert into phase14_test.fixtures(run_id,scenario,session_name,actor_user_id,store_id,payload)
 values

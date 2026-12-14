@@ -26,6 +26,9 @@ export function classifySyncFailure(error: unknown): ClassifiedSyncFailure {
   const status = typeof fields.status === 'number' ? fields.status : undefined
 
   const businessMarkers = [
+    'inventory_day_closed',
+    'supplier_invoice_reference_conflict',
+    'opening_debt_party_missing_or_unsafe_balance',
     'catalog_conflict_product_changed_on_another_device',
     'product_variant_concurrency_guard_required',
     'insufficient_stock',
