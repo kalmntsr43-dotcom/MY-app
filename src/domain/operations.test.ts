@@ -1802,7 +1802,8 @@ describe('معاملات المرحلة 2A', () => {
       partyType: 'customer' as const,
       partyId: customer.id,
       amount: 250,
-      channel: 'جيب',
+      channel: '  جيب  ',
+      note: '  دفعة اختبار  ',
       idempotencyKey: 'payment-allocation-1',
       dateKey: '2026-12-03',
     }
@@ -1815,10 +1816,18 @@ describe('معاملات المرحلة 2A', () => {
     expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(250)
     expect((await db.cashMovements.where('referenceId').equals(payment.id).first())?.type).toBe('customer_payment')
 
+    // FIN03-008: replay the exact untrimmed input and its normalized equivalent.
+    expect(payment.note).toBe('دفعة اختبار')
     const repeated = await createPayment(input)
     expect(repeated.id).toBe(payment.id)
+    expect((await createPayment({...input,channel:'جيب',note:'دفعة اختبار'})).id).toBe(payment.id)
+    await expect(createPayment({...input,note:'دفعة مختلفة'})).rejects.toThrow('مفتاح التسديد مستخدم لعملية مختلفة')
+    await expect(createPayment({...input,channel:'نقد'})).rejects.toThrow('مفتاح التسديد مستخدم لعملية مختلفة')
     expect(await db.payments.where('storeId').equals(store.id).count()).toBe(1)
     expect(await db.paymentAllocations.where('paymentId').equals(payment.id).count()).toBe(2)
+    expect(await db.cashMovements.where('referenceId').equals(payment.id).count()).toBe(1)
+    expect((await db.customers.get(customer.id))?.balance).toBe(50)
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(250)
   })
 
 
