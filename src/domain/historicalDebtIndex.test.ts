@@ -1,6 +1,8 @@
 import { it, expect } from 'vitest'
 import { historicalDebtBalances } from './historicalDebt'
 
+const cancelDate = () => undefined
+
 function example(): Parameters<typeof historicalDebtBalances>[0] {
   const base = { storeId:'one', createdAt:'2026-01-01', updatedAt:'2026-01-02' }
   const debt = { ...base, partyType:'customer' as const, partyId:'c', referenceId:'one',
@@ -9,7 +11,7 @@ function example(): Parameters<typeof historicalDebtBalances>[0] {
     dateKey:'2026-01-02', idempotencyKey:'first' }
   const allocation = { ...base, paymentId:'p', amount:10, debtId:'a', id:'x', allocationOrder:0 }
   return {
-    storeId:'one', end:'2026-01-01', cancelDate:()=>undefined,
+    storeId:'one', end:'2026-01-01', cancelDate,
     debts:[{...debt,id:'a'}, {...debt,id:'b'}, {...debt,id:'b',storeId:'two'}],
     customers:[{...base,id:'c',name:'C',balance:80,creditLimit:100}],
     payments:[payment,{...payment,storeId:'two'}],

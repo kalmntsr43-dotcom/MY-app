@@ -1,7 +1,8 @@
+import { PagedItems } from '../../components/PagedItems'
 import { useScopedFlag } from '../../components/useScopedFlag'
 import { FeatureTitle } from '../../components/ui'
 import { useOperationTarget } from '../../components/useOperationTarget'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDownLeft, ArrowUpLeft, Banknote, CheckCircle2, Clock3, Wallet, AlertTriangle } from 'lucide-react'
 import { LatestRead } from '../../components/latestRead'
 import { loadCashSnapshot } from './loadCashSnapshot'
@@ -216,7 +217,7 @@ function ScopedCashScreen({ store }: Props) {
     }
   }
 
-  const displayedMovements = movements.filter((movement) => store.activity === 'restaurant' || movementFilter === 'all' || movement.direction === movementFilter)
+  const displayedMovements = useMemo(() => movements.filter((movement) => store.activity === 'restaurant' || movementFilter === 'all' || movement.direction === movementFilter), [movements, movementFilter, store.activity])
 
   return (
     <main dir="rtl" className={`page-cash premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
@@ -330,7 +331,7 @@ function ScopedCashScreen({ store }: Props) {
           <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-7 text-center text-sm leading-7 text-slate-500 dark:border-slate-700 dark:bg-ds-surface-soft">لم تُسجل حركات بعد. ستظهر هنا المبيعات النقدية والمشتريات والمصروفات والتسديدات والسحوبات.</p>
         ) : (
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
-            {displayedMovements.map((movement, index) => (
+            <PagedItems key={JSON.stringify([store.id,dayKey,movementFilter])} items={displayedMovements}>{(movement, index) => (
               <article key={movement.id} className={`cash-entry flex items-center justify-between gap-3 px-4 py-4 sm:px-5 ${index ? 'border-t border-slate-100 dark:border-slate-700' : ''}`}>
                 <div className="flex min-w-0 items-center gap-3">
                   <span className={movement.direction === 'in' ? 'grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300'}>
@@ -340,7 +341,7 @@ function ScopedCashScreen({ store }: Props) {
                 </div>
                 <p className={movement.direction === 'in' ? 'shrink-0 text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-300' : 'shrink-0 text-sm font-bold tabular-nums text-rose-700 dark:text-rose-300'}>{movement.direction === 'in' ? '+' : '−'}{formatMoney(movement.amount)}</p>
               </article>
-            ))}
+            )}</PagedItems>
           </div>
         )}
       </section>
@@ -349,9 +350,9 @@ function ScopedCashScreen({ store }: Props) {
         <section className="mt-7">
           <div className="mb-3"><h2 className="font-bold text-ds-ink dark:text-slate-100">المصروفات المسجلة</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">تفاصيل المصروفات التي أُدخلت للمحل</p></div>
           <div className="grid gap-2 sm:grid-cols-2">
-            {expenses.map((expense) => (
+            <PagedItems key={JSON.stringify([store.id,dayKey])} items={expenses}>{expense => (
               <article key={expense.id} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-ds-surface-soft"><span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{expense.category}</span><strong className="shrink-0 tabular-nums text-slate-900 dark:text-slate-100">{formatMoney(expense.amount)}</strong></article>
-            ))}
+            )}</PagedItems>
           </div>
         </section>
       )}

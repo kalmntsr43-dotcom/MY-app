@@ -134,6 +134,15 @@ async function catalogWorkload(browser, size) {
     await input.fill(target)
     await page.locator('.quick-sale-product-card').getByText(target,{exact:true}).waitFor()
     assert.equal(await favorite.getAttribute('aria-pressed'),'true')
+    // Insert out-of-scope and archived rows only after timing the fixed-size workload.
+    await page.evaluate(async () => {
+      const {db} = await import('/src/data/db.ts')
+      const seed = await db.products.get('stage3-product')
+      await db.products.bulkAdd([
+        {...seed,id:'archived-control',name:'NOT-VISIBLE-ARCHIVED',archived:true},
+        {...seed,id:'foreign-control',name:'NOT-VISIBLE-FOREIGN',storeId:'foreign-perf10'},
+      ])
+    })
     await page.locator('nav[aria-label="مسارات الاختبار"] a[href="/products"]').click()
     const list=page.locator('.catalog-list')
     const cards=list.locator('.catalog-item')
@@ -149,5 +158,22 @@ async function catalogWorkload(browser, size) {
     await cards.getByText(target,{exact:true}).waitFor()
     assert.equal(await cards.count(),1)
     console.log('PERF10-CATALOG-PAGES PASS '+size)
+    await page.getByLabel('البحث في المنتجات بالاسم أو الباركود أو التصنيف',{exact:true}).fill('NOT-VISIBLE')
+    assert.equal(await cards.count(),0)
+    await page.locator('nav[aria-label="مسارات الاختبار"] a[href="/inventory"]').click()
+    const stock=page.locator('.inventory-product-card')
+    await stock.first().waitFor()
+    assert.equal(await stock.count(),50)
+    const stockSearch=page.locator('.page-inventory input[type=search]').first()
+    await stockSearch.fill(target)
+    await stock.getByText(target,{exact:false}).waitFor()
+    assert.equal(await stock.count(),1)
+    await stockSearch.fill('NOT-VISIBLE')
+    assert.equal(await stock.count(),0)
+    await pos.click()
+    await page.waitForSelector('.quick-sale-product-card')
+    await input.fill('NOT-VISIBLE')
+    assert.equal(await page.locator('.quick-sale-product-card').count(),0)
+    console.log('PERF10-SCOPE-AND-INVENTORY PASS '+size)
   } finally { await page.close() }
 }

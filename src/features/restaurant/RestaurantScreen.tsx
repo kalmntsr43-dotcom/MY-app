@@ -1,3 +1,4 @@
+import { PagedItems } from '../../components/PagedItems'
 import { useSaleLayout, useTableShortcutCount } from '../../components/saleLayoutPreference'
 import { decodeRestaurantDraft, readRestaurantAttempt, prepareRestaurantAttempt, readSettlementAttempt, prepareSettlementAttempt, withRestaurantAttemptLock, repriceRestaurantLines, restaurantFailureMessage, type RestaurantAttempt, type SettlementAttempt } from './restaurantSubmission'
 import { getLocalActorScope } from '../../data/workspaceStores'
@@ -185,7 +186,15 @@ function ScopedRestaurantScreen({ store }: Props) {
 
   const activeItems = useMemo(() => workspace.menuItems.filter((item) => item.active), [workspace.menuItems])
   const posCategories = useMemo(() => [...new Set(activeItems.map(item => item.category.trim()))], [activeItems])
-  const posItems = useMemo(() => activeItems.filter(item => (posCategory === null || item.category.trim() === posCategory) && (item.name + ' ' + item.category).toLowerCase().includes(posSearch.trim().toLowerCase())), [activeItems, posCategory, posSearch])
+  const indexedMenu = useMemo(() => activeItems.map(item => ({
+    item, category: item.category.trim(), text: (item.name + ' ' + item.category).toLowerCase(),
+  })), [activeItems])
+  const posItems = useMemo(() => {
+    const needle = posSearch.trim().toLowerCase()
+    return indexedMenu.filter(row => (posCategory === null || row.category === posCategory) && row.text.includes(needle)).map(row => row.item)
+  }, [indexedMenu, posCategory, posSearch])
+  const visibleOrders = useMemo(() => workspace.orders.filter(order => orderFilter === 'all' ||
+    (orderFilter === 'active' ? ['new', 'preparing', 'ready'].includes(order.status) : order.status === orderFilter)), [workspace.orders, orderFilter])
 
   useEffect(() => {
     let active = true
@@ -626,12 +635,12 @@ function ScopedRestaurantScreen({ store }: Props) {
           <section className="space-y-3">
             <h2 className="text-lg font-black text-ds-ink">أصناف القائمة ({workspace.menuItems.length})</h2>
             {workspace.menuItems.length === 0 && <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500"><PackagePlus size={28} className="mx-auto mb-2" />ابدأ بإضافة أول صنف للمطعم.</div>}
-            {workspace.menuItems.map((item) => <article key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <PagedItems key={store.id} items={workspace.menuItems}>{item => <article key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="font-black text-slate-900">{item.name}</p><p className="mt-1 text-xs text-slate-500">{item.category} · {item.active ? 'نشط' : 'متوقف'}</p></div><button type="button" disabled={busy || loading || !online} onClick={() => toggleMenuItem(item)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-600">{item.active ? 'إيقاف مؤقت' : 'تفعيل'}</button></div>
               <div className="mt-3 flex flex-wrap gap-2">{item.portions.map((portion) => <span key={portion.id} className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-slate-700">{portion.label}: {money(portion.priceYer)}</span>)}</div>
               {item.addons.length > 0 && <p className="mt-2 text-xs text-slate-500">الإضافات: {item.addons.map((addon) => `${addon.label} (+${money(addon.priceYer)})`).join('، ')}</p>}
               <button type="button" onClick={() => editItem(item)} className="mt-3 min-h-10 rounded-lg border border-ds-brand-deep/15 px-3 text-xs font-extrabold text-ds-ink">تعديل الصنف</button>
-            </article>)}
+            </article>}</PagedItems>
           </section>
         </div>
       ) : tab === 'orders' ? (
@@ -647,14 +656,14 @@ function ScopedRestaurantScreen({ store }: Props) {
               </div>
               {posItems.length === 0 && <p role="status" className="p-4 text-sm text-slate-500">لا توجد أصناف مطابقة.</p>}
               <div className="menu-items">
-                {posItems.map((item) => <article key={item.id} className="rounded-2xl border border-slate-200 p-3">
+                <PagedItems key={JSON.stringify([store.id,posCategory,posSearch])} items={posItems}>{item => <article key={item.id} className="rounded-2xl border border-slate-200 p-3">
                   <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="font-black text-ds-ink">{item.name}</h3>{item.category && <p className="mt-0.5 text-xs text-slate-500">{item.category}</p>}</div><span className="text-xs font-bold text-[var(--ds-muted)]">{formatPortionCount(item.portions.length)}</span></div>
                   <div className="portion-choices">
                     {item.portions.map((portion) => <button key={portion.id} type="button" disabled={busy || !!pendingOrderAttempt} onClick={() => choosePortion(item, portion)} className="flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2 text-center transition hover:border-emerald-700 hover:bg-emerald-100 active:scale-[.98] disabled:opacity-50 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">
                       <span className="font-extrabold text-ds-ink">{portion.label}</span><strong className="text-sm tabular-nums text-ds-action">{money(portion.priceYer)}</strong><span className="text-[11px] font-bold text-slate-500">+ أضف للسلة</span>
                     </button>)}
                   </div>
-                </article>)}
+                </article>}</PagedItems>
               </div>
             </>}
 
@@ -696,9 +705,9 @@ function ScopedRestaurantScreen({ store }: Props) {
             <button key={status} type="button" aria-pressed={orderFilter === status} onClick={() => setOrderFilter(status)} className={`min-h-10 rounded-lg border px-3 text-sm font-bold ${orderFilter === status ? 'border-teal-600 bg-teal-50 text-teal-900' : 'border-slate-200 text-slate-700'}`}>{status === 'active' ? 'طلبات المطبخ المفتوحة' : status === 'all' ? 'كل الطلبات' : statusLabel[status]}</button>
           ))}
         </div>
-        {workspace.orders.length > 0 && !workspace.orders.some((order) => orderFilter === 'all' || (orderFilter === 'active' ? ['new', 'preparing', 'ready'].includes(order.status) : order.status === orderFilter)) && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">لا توجد طلبات في هذه الحالة.</p>}
+        {workspace.orders.length > 0 && visibleOrders.length === 0 && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">لا توجد طلبات في هذه الحالة.</p>}
         {workspace.orders.length === 0 && <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">ستظهر الطلبات هنا بعد تسجيل أول طلب.</div>}
-        {workspace.orders.filter((order) => orderFilter === 'all' || (orderFilter === 'active' ? ['new', 'preparing', 'ready'].includes(order.status) : order.status === orderFilter)).map((order) => <article key={order.id} data-status={order.status} className="order-ticket rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <PagedItems key={JSON.stringify([store.id,orderFilter])} items={visibleOrders}>{order => <article key={order.id} data-status={order.status} className="order-ticket rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-black text-ds-ink">طلب #{order.orderNumber}</p><p className="mt-1 text-xs text-slate-500">{new Date(order.createdAt).toLocaleString('ar-YE')} · {order.tableLabel || 'بدون طاولة'}{order.customerLabel ? ` · ${order.customerLabel}` : ''}</p></div><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-extrabold text-slate-700">{statusLabel[order.status]}</span></div>
           {(['new', 'preparing', 'ready'].includes(order.status)) && <p className="mt-2 text-xs font-bold text-slate-600" role="timer">منذ تسجيل الطلب: {Math.max(0, Math.floor((now - Date.parse(order.createdAt)) / 60_000))} دقيقة</p>}
           <div className="mt-3 space-y-1.5">{order.lines.map((line) => <div key={line.id} className="flex justify-between gap-2 text-sm"><span className="text-slate-700">{line.quantity} × {line.itemNameSnapshot} ({line.portionLabelSnapshot}){line.addons.length ? ` + ${line.addons.map((addon) => addon.labelSnapshot).join('، ')}` : ''}</span><strong className="shrink-0 tabular-nums">{money(line.lineTotalYer)}</strong></div>)}</div>
@@ -713,7 +722,7 @@ function ScopedRestaurantScreen({ store }: Props) {
             {order.status === 'ready' && <button type="button" disabled={busy || loading || !online} onClick={() => void changeStatus(order, 'delivered')} className="min-h-10 rounded-lg bg-slate-100 px-3 text-xs font-extrabold text-slate-700">تم التسليم</button>}
             {['new','preparing','ready','delivered'].includes(order.status) && (!order.saleId || store.role === 'owner' || store.role === 'manager') && <button type="button" disabled={busy || loading || !online} onClick={() => void cancelOrder(order)} className="ui-button ui-button-danger text-xs">{order.saleId ? 'إلغاء واسترداد' : 'إلغاء الطلب'}</button>}
           </div></div>
-        </article>)}
+        </article>}</PagedItems>
       </section>}
       {settlementOrder && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-3 sm:items-center" role="presentation">

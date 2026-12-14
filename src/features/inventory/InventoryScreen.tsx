@@ -1,3 +1,4 @@
+import { PagedItems } from '../../components/PagedItems'
 import { useInventoryPreferences, resolveStockFilter, sortInventoryView, type StockFilter } from '../../components/inventoryPreferences'
 import { useReadSnapshot } from '../../components/useReadSnapshot'
 import { loadInventorySnapshot, emptyInventorySnapshot } from './loadInventorySnapshot'
@@ -138,9 +139,17 @@ export function InventoryScreen({ store }: Props) {
   const inventorySummary = useMemo(() => buildInventorySummary(products, allVariants), [products, allVariants])
   const totalStockValue = inventorySummary.totalStockValue
   const lowStockCount = inventorySummary.lowStockProductCount
-  const selectedStockProduct = products.find((product) => product.id === productId)
-  const selectedStockVariant = allVariants.find((variant) => variant.id === variantId && variant.productId === productId && !variant.archived)
-  const requiresStockVariant = allVariants.some((variant) => variant.productId === productId && !variant.archived)
+  const productById = useMemo(() => new Map(products.map(product => [product.id, product])), [products])
+  const variantById = useMemo(() => new Map(variants.map(variant => [variant.id, variant])), [variants])
+  const selectedStockProduct = productById.get(productId)
+  const selectedStockVariant = variantById.get(variantId)
+  const requiresStockVariant = variants.length > 0
+  // Keep the selected item available across category changes, in the original order.
+  const adjustmentOptions = useMemo(() => {
+    const visible = new Set(visibleProducts)
+    return products.filter(product => product.id === productId || visible.has(product))
+      .map(product => <option key={product.id} value={product.id}>{product.name}{product.quantity > 0 ? ` · ${product.quantity}` : ''}</option>)
+  }, [products, productId, visibleProducts])
   const currentCountQuantity = requiresStockVariant ? selectedStockVariant?.quantity : selectedStockProduct?.quantity
   function parseQuantity(value: string): number | null {
     try { return parseIntegerAmount(value) } catch { return null }
@@ -156,7 +165,7 @@ export function InventoryScreen({ store }: Props) {
     setVariantId('')
     setActualQuantity('0'); setDamageQuantity('1'); setDamageNote(''); setSuccess(''); setError('')
     setProductId(value)
-    const product = products.find(item => item.id === value)
+    const product = productById.get(value)
     if (product) setActualQuantity(String(product.quantity))
   }
   const selectedReady = Boolean(selectedStockProduct && (!requiresStockVariant || selectedStockVariant))
@@ -176,14 +185,17 @@ export function InventoryScreen({ store }: Props) {
     setRecoveryRevision(value => value + 1)
   }
   const emptyStockCount = inventorySummary.outOfStockProductCount
-  const displayedProducts = sortInventoryView(visibleProducts.filter((product) => {
-    const stock = inventorySummary.byProductId.get(product.id)
-    return product.name.toLocaleLowerCase().includes(stockQuery.trim().toLocaleLowerCase())
-      && (stockFilter === 'all' || (stockFilter === 'low' && Boolean(stock?.isLowStock)) || (stockFilter === 'empty' && Boolean(stock?.isOutOfStock)) || (stockFilter === 'attention' && Boolean(stock?.isLowStock || stock?.isOutOfStock)))
-  }), inventoryPreferences.sort, product => {
-    const stock = inventorySummary.byProductId.get(product.id)
-    return stock?.isOutOfStock ? 0 : stock?.isLowStock ? 1 : 2
-  })
+  const displayedProducts = useMemo(() => {
+    const needle = stockQuery.trim().toLocaleLowerCase()
+    return sortInventoryView(visibleProducts.filter((product) => {
+      const stock = inventorySummary.byProductId.get(product.id)
+      return (!needle || product.name.toLocaleLowerCase().includes(needle))
+        && (stockFilter === 'all' || (stockFilter === 'low' && Boolean(stock?.isLowStock)) || (stockFilter === 'empty' && Boolean(stock?.isOutOfStock)) || (stockFilter === 'attention' && Boolean(stock?.isLowStock || stock?.isOutOfStock)))
+    }), inventoryPreferences.sort, product => {
+      const stock = inventorySummary.byProductId.get(product.id)
+      return stock?.isOutOfStock ? 0 : stock?.isLowStock ? 1 : 2
+    })
+  }, [visibleProducts, stockQuery, stockFilter, inventorySummary, inventoryPreferences.sort])
 
   async function count() {
     if (actionLock.current || !canCount) return
@@ -317,7 +329,7 @@ export function InventoryScreen({ store }: Props) {
           </div>
           {!loading && !loadError && displayedProducts.length === 0 && <p role="status" className="rounded-xl border border-dashed border-[var(--ds-line)] p-4 text-sm text-[var(--ds-muted)]">لا توجد أصناف مطابقة. غيّر البحث أو حالة المخزون.</p>}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {displayedProducts.map((product) => {
+            <PagedItems key={JSON.stringify([store.id, selectedCategory, stockFilter, stockQuery, inventoryPreferences.sort])} items={displayedProducts}>{product => {
               const stock = inventorySummary.byProductId.get(product.id)
               const quantity = stock?.quantity ?? product.quantity
               const hasVariants = (stock?.variantCount ?? 0) > 0
@@ -331,7 +343,7 @@ export function InventoryScreen({ store }: Props) {
                   <button type="button" disabled={draftLocked} aria-label={`جرد أو تلف ${product.name}`} className="ui-button ui-button-secondary mt-3 w-full" onClick={() => { selectAdjustmentProduct(product.id); const target = document.getElementById('inventory-adjustment'); target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'start', behavior: 'instant' }) }}>جرد أو تلف</button>
                 </article>
               )
-            })}
+            }}</PagedItems>
           </div>
         </section>
       )}
@@ -341,7 +353,7 @@ export function InventoryScreen({ store }: Props) {
         <p className="text-xs font-bold text-ds-action">تحديث الكميات</p><h2 className="mt-1 font-bold text-ds-ink dark:text-slate-100">اختيار صنف للجرد أو التلف</h2>
         <select aria-label="اختيار صنف للجرد أو التلف" className="ui-field mt-3" disabled={draftLocked} value={productId} onChange={(event) => selectAdjustmentProduct(event.target.value)}>
           <option value="">اختر الصنف</option>
-          {products.filter(product => product.id === productId || visibleProducts.includes(product)).map((product) => <option key={product.id} value={product.id}>{product.name}{product.quantity > 0 ? ` · ${product.quantity}` : ''}</option>)}
+          {adjustmentOptions}
         </select>
         {variants.some((variant) => !variant.archived) && (
           <label className="mt-3 block text-sm font-bold text-slate-700 dark:text-slate-200">المقاس / اللون / الموديل
@@ -385,15 +397,19 @@ export function InventoryScreen({ store }: Props) {
         <p className="text-xs font-bold text-ds-action">سجل التغييرات</p><h2 className="mb-3 mt-1 font-bold text-ds-ink dark:text-slate-100">حركة الصنف</h2>
         {!dataReady ? <p role="status" className="ui-surface p-4 text-sm text-[var(--ds-muted)]">سجل الحركات غير متاح حتى يكتمل التحميل.</p> : movements.length === 0 ? (
           <p className="rounded-2xl border border-dashed p-6 text-center text-sm leading-6 text-slate-500">ستظهر هنا حركات الشراء والبيع والجرد والتالف بعد تسجيل أول عملية على الصنف.</p>
-        ) : movements.map((movement) => (
+        ) : <PagedItems key={JSON.stringify([store.id, productId])} items={movements}>{movement => {
+          const product = productById.get(movement.productId)
+          const variant = movement.variantId ? variantById.get(movement.variantId) : undefined
+          return (
           <article key={movement.id} className="inventory-movement-card mb-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
             <div className="flex flex-wrap justify-between gap-3">
-              <span>{movementLabel(movement.type)}{movement.variantId && variants.find((variant) => variant.id === movement.variantId) ? <small className="ms-2 font-semibold text-[var(--control-primary)]">· {[variants.find((variant) => variant.id === movement.variantId)?.size, variants.find((variant) => variant.id === movement.variantId)?.color, variants.find((variant) => variant.id === movement.variantId)?.model].filter(Boolean).join(' / ')}</small> : null}</span>
-              <span>{movement.quantityChange > 0 ? '+' : ''}{movement.quantityChange.toLocaleString('en-US')} {products.find((product) => product.id === movement.productId) ? unitLabel(products.find((product) => product.id === movement.productId)!.unit) : ''}</span>
+              <span>{movementLabel(movement.type)}{variant ? <small className="ms-2 font-semibold text-[var(--control-primary)]">· {[variant.size, variant.color, variant.model].filter(Boolean).join(' / ')}</small> : null}</span>
+              <span>{movement.quantityChange > 0 ? '+' : ''}{movement.quantityChange.toLocaleString('en-US')} {product ? unitLabel(product.unit) : ''}</span>
             </div>
             {movement.note && <p className="mt-1 text-sm text-slate-500">{movement.note}</p>}
           </article>
-        ))}
+          )
+        }}</PagedItems>}
       </section>
     </main>
   )

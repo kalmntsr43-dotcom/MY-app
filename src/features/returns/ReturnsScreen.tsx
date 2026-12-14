@@ -1,9 +1,10 @@
+import { PagedItems } from '../../components/PagedItems'
 import { useReadSnapshot } from '../../components/useReadSnapshot'
 import { loadReturnSnapshot, emptySnapshot } from './loadReturnSnapshot'
 import { useScopedFlag } from '../../components/useScopedFlag'
 import { FeatureTitle } from '../../components/ui'
 import { useOperationTarget } from '../../components/useOperationTarget'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RotateCcw, Package, Truck, AlertTriangle } from 'lucide-react'
 import { db } from '../../data/db'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, findPendingOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
@@ -155,6 +156,7 @@ export function ReturnsScreen({ store }: Props) {
     }
   }
 
+  const productById = useMemo(() => new Map(products.map(product => [product.id, product])), [products])
   const selectedSale = sales.find((sale) => sale.id === saleId)
   const selectedPurchase = purchases.find((purchase) => purchase.id === purchaseId)
   const selectedSaleLine = saleProductId === '' ? undefined : selectedSale?.lines[Number(saleProductId)]
@@ -367,7 +369,7 @@ export function ReturnsScreen({ store }: Props) {
           <select className="ui-field mt-1 text-sm" value={saleProductId} onChange={(event) => { setSaleProductId(event.target.value); setSaleQuantity('1') }} disabled={busy || !dataReady || !selectedSale || (pendingReturnAction !== null && pendingReturnAction !== 'sale-return')}>
             <option value="">اختر سطر البيع المرتجع</option>
             {(selectedSale?.lines ?? []).map((line, index) => {
-              const product = products.find((item) => item.id === line.productId)
+              const product = productById.get(line.productId)
               return <option key={line.lineId ?? `sale-line-${index}`} value={String(index)}>{product?.name ?? 'صنف محذوف'}{line.variantLabelSnapshot ? ` · ${line.variantLabelSnapshot}` : ''} · {line.enteredQuantity} {invoiceUnitLabel(line.enteredUnit)} · {formatMoney(line.unitPrice)}</option>
             })}
           </select>
@@ -401,7 +403,7 @@ export function ReturnsScreen({ store }: Props) {
           <select className="ui-field mt-1 text-sm" value={purchaseProductId} onChange={(event) => { setPurchaseProductId(event.target.value); setPurchaseQuantity('1') }} disabled={busy || !dataReady || !selectedPurchase || (pendingReturnAction !== null && pendingReturnAction !== 'purchase-return')}>
             <option value="">اختر سطر الشراء المرتجع</option>
             {(selectedPurchase?.lines ?? []).map((line, index) => {
-              const product = products.find((item) => item.id === line.productId)
+              const product = productById.get(line.productId)
               return <option key={line.lineId ?? `purchase-line-${index}`} value={String(index)}>{product?.name ?? 'صنف محذوف'}{line.variantLabelSnapshot ? ` · ${line.variantLabelSnapshot}` : ''} · {line.enteredQuantity} {invoiceUnitLabel(line.enteredUnit)} · {formatMoney(line.unitCost)}</option>
             })}
           </select>
@@ -442,13 +444,13 @@ export function ReturnsScreen({ store }: Props) {
         </div>
         {!dataReady ? <p className="mt-2 text-sm text-[var(--ds-muted)]">سجل التدقيق غير متاح حتى يكتمل تحميل البيانات.</p> : audits.length === 0 ? (
           <p className="mt-2 text-sm text-slate-500">لا توجد عمليات تدقيق مسجلة بعد.</p>
-        ) : audits.map((audit) => (
+        ) : <PagedItems key={store.id} items={audits}>{audit => (
           <article key={audit.id} className="return-entry mt-2 rounded-xl border p-3">
             <div className="flex justify-between gap-3"><strong className="min-w-0 break-words text-[var(--ds-ink)]">{auditLabels[audit.action] ?? audit.action}</strong><span className="text-xs text-slate-500">{audit.dateKey}</span></div>
             <p className="mt-1 text-sm">{audit.details}</p>
             {audit.reason && <p className="mt-1 text-xs text-red-700">السبب: {audit.reason}</p>}
           </article>
-        ))}
+        )}</PagedItems>}
       </section>
     </main>
   )
