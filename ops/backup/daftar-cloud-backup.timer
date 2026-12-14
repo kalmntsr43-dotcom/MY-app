@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily encrypted Daftar database backup
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 Asia/Aden
+Persistent=true
+AccuracySec=1min
+Unit=daftar-cloud-backup.service
+
+[Install]
+WantedBy=timers.target
