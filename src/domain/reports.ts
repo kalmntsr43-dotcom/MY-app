@@ -60,8 +60,25 @@ export function getPreviousReportRange(range: ReportRange): ReportRange {
   return previous
 }
 
-export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, date = new Date(), custom?: ReportRange, payrollLedger?: EmployeeLedgerEntry[] | 'local' | {linked: EmployeeLedgerEntry[]}) {
+type ReportPayroll = EmployeeLedgerEntry[] | 'local' | {linked: EmployeeLedgerEntry[]}
+
+export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, date = new Date(), custom?: ReportRange, payrollLedger?: ReportPayroll) {
   const range = getReportRange(period, date, custom)
+  const reportFor = await readReportSnapshot(storeId, payrollLedger)
+  return reportFor(range)
+}
+
+// A single request owns this reader. Share the committed rows across both
+// comparison periods without caching them globally or returning raw records.
+export async function readReportSnapshot(storeId: EntityId, payrollLedger?: ReportPayroll) {
+  const rows = await loadReportRows(storeId, payrollLedger)
+  return (range: ReportRange) => ({
+    ...buildReportFromSnapshot(rows, getReportRange('custom', undefined, range)),
+    payrollSyncMismatch: rows.payrollSyncMismatch,
+  })
+}
+
+async function loadReportRows(storeId: EntityId, payrollLedger?: ReportPayroll) {
   // Read all financial tables in one committed IndexedDB snapshot.
   return db.transaction('r', [
     db.sales, db.expenses, db.saleReturns, db.damages, db.cashMovements,
@@ -71,25 +88,56 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     let payrollSyncMismatch=false
     if (payrollLedger === 'local') ledger=await db.employeeLedgerEntries.where('storeId').equals(storeId).toArray()
     else if (payrollLedger && !Array.isArray(payrollLedger)) {
-      const local=await db.employeeLedgerEntries.where('storeId').equals(storeId).toArray()
-      const mappings=await db.syncEntityMappings.where('storeId').equals(storeId).toArray()
-      const cursor=await db.syncCursors.get(storeId)
+      const [local, mappings, cursor] = await Promise.all([
+        db.employeeLedgerEntries.where('storeId').equals(storeId).toArray(),
+        db.syncEntityMappings.where('storeId').equals(storeId).toArray(),
+        db.syncCursors.get(storeId),
+      ])
       if(cursor && matchingPayrollLedger(storeId,local,payrollLedger.linked,mappings)) ledger=local
       else payrollSyncMismatch=true
     } else ledger=payrollLedger
-    return {...await buildReportFromSnapshot(storeId,range,ledger),payrollSyncMismatch}
+    const [
+      allSales, allCashMovements, allStockMovements, audits, allExpenses, allSaleReturns,
+      allDamages, allDebts, customers, cashAccounts, allPurchases, payrollEmployees,
+      products, productVariants, allPurchaseReturns, suppliers, payments, allocations,
+    ] = await Promise.all([
+      db.sales.where('storeId').equals(storeId).toArray(),
+      db.cashMovements.where('storeId').equals(storeId).toArray(),
+      db.stockMovements.where('storeId').equals(storeId).toArray(),
+      db.audits.where('storeId').equals(storeId).toArray(),
+      db.expenses.where('storeId').equals(storeId).toArray(),
+      db.saleReturns.where('storeId').equals(storeId).toArray(),
+      db.damages.where('storeId').equals(storeId).toArray(),
+      db.debts.where('storeId').equals(storeId).toArray(),
+      db.customers.where('storeId').equals(storeId).toArray(),
+      db.cashAccounts.where('storeId').equals(storeId).toArray(),
+      db.purchases.where('storeId').equals(storeId).toArray(),
+      ledger === undefined ? [] : db.employees.where('storeId').equals(storeId).toArray(),
+      db.products.where('storeId').equals(storeId).toArray(),
+      db.productVariants.where('storeId').equals(storeId).toArray(),
+      db.purchaseReturns.where('storeId').equals(storeId).toArray(),
+      db.suppliers.where('storeId').equals(storeId).toArray(),
+      db.payments.where('storeId').equals(storeId).toArray(),
+      db.paymentAllocations.where('storeId').equals(storeId).toArray(),
+    ])
+    return {
+      storeId, payrollLedger: ledger, payrollSyncMismatch,
+      allSales, allCashMovements, allStockMovements, audits, allExpenses, allSaleReturns,
+      allDamages, allDebts, customers, cashAccounts, allPurchases, payrollEmployees,
+      products, productVariants, allPurchaseReturns, suppliers, payments, allocations,
+    }
   })
 }
 
-async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, payrollLedger?: EmployeeLedgerEntry[]) {
-  const allSales = await db.sales.where('storeId').equals(storeId).toArray()
+function buildReportFromSnapshot(rows: Awaited<ReturnType<typeof loadReportRows>>, range: ReportRange) {
+  const {
+    storeId, payrollLedger,
+    allSales, allCashMovements, allStockMovements, audits, allExpenses, allSaleReturns,
+    allDamages, allDebts, customers, cashAccounts, allPurchases, payrollEmployees,
+    products, productVariants, allPurchaseReturns, suppliers, payments, allocations,
+  } = rows
   const saleById = new Map(allSales.map(sale => [sale.id, sale]))
   // Existing reversal entries carry business dates, unlike updatedAt (a sync timestamp).
-  const [allCashMovements, allStockMovements, audits] = await Promise.all([
-    db.cashMovements.where('storeId').equals(storeId).toArray(),
-    db.stockMovements.where('storeId').equals(storeId).toArray(),
-    db.audits.where('storeId').equals(storeId).toArray(),
-  ])
   const cancellationDates = new Map<string, Set<string>>()
   const recordCancellation = (type: string, id: string, dateKey: string) => {
     if (type !== 'sale_cancel' && type !== 'purchase_cancel') return
@@ -98,7 +146,8 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     dates.add(dateKey)
     cancellationDates.set(key, dates)
   }
-  for (const movement of [...allCashMovements, ...allStockMovements]) recordCancellation(movement.type, movement.referenceId, movement.dateKey)
+  for (const movement of allCashMovements) recordCancellation(movement.type, movement.referenceId, movement.dateKey)
+  for (const movement of allStockMovements) recordCancellation(movement.type, movement.referenceId, movement.dateKey)
   for (const audit of audits) recordCancellation(audit.action, audit.referenceId, audit.dateKey)
   for (const sale of allSales) {
     if (sale.status==='cancelled' && (sale.sourceType==='restaurant'||sale.restaurantOrderId) && sale.restaurantCancelledDateKey) recordCancellation('sale_cancel',sale.id,sale.restaurantCancelledDateKey)
@@ -130,16 +179,16 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   const isRestaurantSale = (sale: (typeof sales)[number]) => sale.sourceType === 'restaurant' || Boolean(sale.restaurantOrderId)
   const restaurantSales = sales.filter(isRestaurantSale)
   const inventorySales = sales.filter((sale) => !isRestaurantSale(sale))
-  const expenses = (await db.expenses.where('storeId').equals(storeId).toArray())
+  const expenses = allExpenses
     .filter((expense) => expense.dateKey >= range.start && expense.dateKey <= range.end)
-  const allSaleReturns = await db.saleReturns.where('storeId').equals(storeId).toArray()
+
   const actualReturns = allSaleReturns.filter(item => inRange(item.dateKey))
   const returns = [...actualReturns, ...saleReversals]
   const inventoryReturns = returns.filter(item => {
     const source = saleById.get(item.saleId)
     return !source || !isRestaurantSale(source)
   })
-  const damages = (await db.damages.where('storeId').equals(storeId).toArray())
+  const damages = allDamages
     .filter((item) => item.dateKey >= range.start && item.dateKey <= range.end)
   const movements = allCashMovements.filter((movement) => movement.dateKey >= range.start && movement.dateKey <= range.end)
 
@@ -208,13 +257,11 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   const cashOut = sumMoney(operatingCashMovements.filter((movement) => movement.direction === 'out').map((movement) => movement.amount), 'المدفوعات')
   const netCashFlow = subtractSafeIntegers(cashIn, cashOut)
 
-  const allDebts = await db.debts.where('storeId').equals(storeId).toArray()
-  const customers = await db.customers.where('storeId').equals(storeId).toArray()
   const customerById = new Map(customers.map(customer => [customer.id, customer]))
   const customerDebts = allDebts.filter(debt => debt.partyType === 'customer' && !debt.settled)
   const supplierDebts = allDebts.filter(debt => debt.partyType === 'supplier' && !debt.settled)
   // The cash account is a store-wide running balance, not a daily account.
-  const cashAccounts = await db.cashAccounts.where('storeId').equals(storeId).toArray()
+
   if (cashAccounts.length > 1) throw new Error('توجد حسابات صندوق مكررة للمحل؛ يلزم مراجعتها')
   const cashBalance = cashAccounts[0]?.balance ?? 0
   // An explicitly authorized cash deficit is a valid signed balance.
@@ -273,14 +320,14 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   const profitBeforeExpenses = subtractSafeIntegers(inventoryNetSales, costOfGoods, 'الربح يتجاوز الحد الحسابي الآمن')
   const profitAfterExpenses = subtractSafeIntegers(profitBeforeExpenses, expenseTotal, 'الربح يتجاوز الحد الحسابي الآمن')
   const profit = subtractSafeIntegers(profitAfterExpenses, damageCost, 'الربح يتجاوز الحد الحسابي الآمن')
-  const allPurchases = await db.purchases.where('storeId').equals(storeId).toArray()
+
   // Check both invoice kinds before publishing any profit indicator. An
   // unknown reversal date makes the affected historical range uncertifiable.
   for (const purchase of allPurchases) cancellationDate('purchase', purchase)
   const profitAvailable = unresolvedCancellations.size === 0 && restaurantSummary.invoiceCount === 0 && restaurantSummary.returnCount === 0
   const payrollExpense = payrollLedger === undefined ? null : calculatePeriodPayrollExpense(payrollLedger, storeId, range.start, range.end)
   const profitAfterPayroll = payrollExpense === null || !profitAvailable ? null : subtractSafeIntegers(profit, payrollExpense, 'الربح بعد الأجور يتجاوز الحد الحسابي الآمن')
-  const payrollEmployees = payrollLedger === undefined ? [] : await db.employees.where('storeId').equals(storeId).toArray()
+
   const payrollEmployeeById = new Map<string, Employee>(payrollEmployees.map(employee => [employee.id, employee]))
   const payrollByEmployee = payrollLedger === undefined ? null : (() => {
     type EmployeePayrollBucket = {
@@ -344,16 +391,13 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     })).sort((a, b) => b.payrollExpense - a.payrollExpense || a.name.localeCompare(b.name, 'ar'))
   })()
 
-  const [products, productVariants] = await Promise.all([
-    db.products.where('storeId').equals(storeId).toArray(),
-    db.productVariants.where('storeId').equals(storeId).toArray(),
-  ])
   const productById = new Map(products.map((product) => [product.id, product]))
   const variantById = new Map(productVariants.map((variant) => [variant.id, variant]))
   const variantLabel = (variant: ProductVariant | undefined) => variant ? [
     variant.size, variant.color, variant.model,
     ...Object.entries(variant.attributes ?? {}).filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== '').map(([key, value]) => key + ': ' + String(value)),
   ].filter((value): value is string => typeof value === 'string' && value.trim().length > 0).join(' · ') || 'خيار بدون وصف محفوظ' : 'خيار غير متاح'
+  const periodStockMovements = allStockMovements.filter(item => inRange(item.dateKey))
   const stockMovementBuckets = new Map<string, {
     productId: string; productName: string; movementCount: number; quantityChange: number; costImpact: number
     byType: Record<StockMovement['type'], number>
@@ -362,7 +406,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     opening: 0, purchase: 0, sale: 0, sale_return: 0, purchase_return: 0,
     damage: 0, count: 0, sale_cancel: 0, purchase_cancel: 0,
   })
-  for (const movement of allStockMovements.filter(item => inRange(item.dateKey))) {
+  for (const movement of periodStockMovements) {
     if (!Number.isSafeInteger(movement.quantityChange) || !Number.isSafeInteger(movement.costImpact)) {
       throw new Error('توجد حركة مخزون بقيمة غير صحيحة؛ تعذر إعداد تقرير المخزون.')
     }
@@ -389,7 +433,8 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     movementCount: number; quantityChange: number; costImpact: number
     byType: Record<StockMovement['type'], number>
   }>()
-  for (const movement of allStockMovements.filter(item => inRange(item.dateKey) && item.variantId)) {
+  for (const movement of periodStockMovements) {
+    if (!movement.variantId) continue
     if (!Number.isSafeInteger(movement.quantityChange) || !Number.isSafeInteger(movement.costImpact)) {
       throw new Error('توجد حركة خيار مخزون بقيمة غير صحيحة؛ تعذر إعداد تقرير الخيارات.')
     }
@@ -533,10 +578,10 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     })
     return (purchase.status === 'confirmed' || day !== undefined) && inRange(purchase.dateKey)
   })
-  const allPurchaseReturns = await db.purchaseReturns.where('storeId').equals(storeId).toArray()
+
   const actualPurchaseReturns = allPurchaseReturns.filter(item => inRange(item.dateKey))
   const purchaseReturns = [...actualPurchaseReturns, ...purchaseReversals]
-  const suppliers = await db.suppliers.where('storeId').equals(storeId).toArray()
+
   const supplierById = new Map(suppliers.map((supplier) => [supplier.id, supplier]))
   const allPurchaseById = new Map(allPurchases.map((purchase) => [purchase.id, purchase]))
   type SupplyBucket = {
@@ -771,10 +816,6 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     }))
     .sort((a, b) => b.quantity - a.quantity)
 
-  const [payments, allocations] = await Promise.all([
-    db.payments.where('storeId').equals(storeId).toArray(),
-    db.paymentAllocations.where('storeId').equals(storeId).toArray(),
-  ])
   const historicalDebt = historicalDebtBalances({storeId,end:range.end,debts:allDebts,payments,allocations,sales:allSales,purchases:allPurchases,saleReturns:allSaleReturns,purchaseReturns:allPurchaseReturns,customers,suppliers,cashMovements:allCashMovements,cancelDate:cancellationDate})
   return {
     range,

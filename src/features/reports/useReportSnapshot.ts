@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { buildStoreReport, getPreviousReportRange, type ReportPeriod, type ReportRange } from '../../domain/reports'
+import { type buildStoreReport, readReportSnapshot, getReportRange, getPreviousReportRange, type ReportPeriod, type ReportRange } from '../../domain/reports'
 import { adenDateKey } from '../../domain/ledger'
 import { useBusinessDay } from '../../components/useBusinessDay'
 import { loadEmployeeCloudBundle } from '../../data/employeeCloud'
@@ -44,19 +44,23 @@ export function useReportSnapshot(store: Store) {
           ? await loadEmployeeCloudBundle(store.id).then(bundle => ({ linked: bundle.ledgerEntries })).catch(() => undefined)
           : 'local' as const
         if (!active) return
-        const current = await buildStoreReport(
-          store.id,
+        const range = getReportRange(
           period,
           period === 'custom' ? new Date() : new Date(reportDay + 'T12:00:00+03:00'),
           period === 'custom' ? { start: customStart, end: customEnd } : undefined,
-          payroll,
         )
+        const reportFor = await readReportSnapshot(store.id, payroll)
+        if (!active) return
+        const current = reportFor(range)
+        // Release the main thread between large periods. No IndexedDB
+        // transaction remains open, and a superseded view skips comparison.
+        await new Promise(resolve => window.setTimeout(resolve, 0))
         if (!active) return
         let previous: ReportSnapshot | null = null
         let nextComparisonUnavailable = false
         try {
           const previousRange = getPreviousReportRange(current.range)
-          previous = await buildStoreReport(store.id, 'custom', new Date(), previousRange, payroll)
+          previous = reportFor(previousRange)
         } catch {
           nextComparisonUnavailable = true
         }

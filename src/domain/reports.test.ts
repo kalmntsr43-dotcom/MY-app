@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
-import { buildStoreReport, getReportRange, getPreviousReportRange } from './reports'
+import { buildStoreReport, readReportSnapshot, getReportRange, getPreviousReportRange } from './reports'
 import { getStoreProfitSnapshot } from './operations'
 
 beforeEach(async () => {
@@ -10,6 +10,29 @@ beforeEach(async () => {
 })
 
 describe('التقارير', () => {
+  it('keeps two periods on one scoped snapshot while later writes appear only after refresh', async () => {
+    const today = { start:'2026-12-06', end:'2026-12-06' }
+    const yesterday = getPreviousReportRange(today)
+    const base = { storeId:'s1', createdAt:'2026-12-06', updatedAt:'2026-12-06', type:'sale' as const,
+      direction:'in' as const, referenceId:'sale', description:'fixture', amount:125 }
+    await db.cashMovements.bulkAdd([
+      { ...base, id:'y', dateKey:yesterday.end },
+      { ...base, id:'t', dateKey:today.end, amount:400 },
+      { ...base, id:'other', storeId:'s2', dateKey:yesterday.end, amount:800 },
+    ])
+    const expected = await buildStoreReport('s1','custom',new Date(),yesterday)
+    const read = await readReportSnapshot('s1')
+    const current = read(today)
+    expect(current.cashIn).toBe(400)
+    expect(current.payrollByEmployee).toBeNull()
+    await db.cashMovements.add({ ...base, id:'late', dateKey:yesterday.end, amount:75 })
+    expect(read(yesterday)).toEqual(expected)
+    expect(read(yesterday).cashIn).toBe(125)
+    expect(read(today)).toEqual(current)
+    expect((await readReportSnapshot('s1'))(yesterday).cashIn).toBe(200)
+    expect(() => read({start:today.start,end:yesterday.end})).toThrow()
+  })
+
   it('يعزل الحركات النقدية بين المحلات ويستبعد الرصيد الافتتاحي', async () => {
     const timestamp = new Date().toISOString()
     const base = { createdAt: timestamp, updatedAt: timestamp, dateKey: '2026-12-06', referenceId: 'ref', description: 'test' }
