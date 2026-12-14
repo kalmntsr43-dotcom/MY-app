@@ -1,0 +1,11 @@
+[Unit]
+Description=Hourly verification of latest encrypted Daftar backup
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+AccuracySec=1min
+Unit=daftar-cloud-backup-health.service
+
+[Install]
+WantedBy=timers.target
