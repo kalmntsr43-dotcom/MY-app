@@ -2793,3 +2793,45 @@ describe('INV04 purchase and stock integrity',()=>{
     expect((await db.suppliers.get(supplier.id))?.balance).toBe(50)
   })
 })
+
+describe('SALE05 chronology and debt reconciliation',()=>{
+  async function fixture() {
+    const {store,product,customer,supplier}=await seedStore()
+    const purchase=await createPurchase({storeId:store.id,supplierId:supplier.id,dateKey:'2026-12-10',lines:[{productId:product.id,quantity:10,unitCost:100}],cashPaid:0,creditPaid:1000,idempotencyKey:'sale05-purchase'})
+    const input={storeId:store.id,customerId:customer.id,dateKey:'2026-12-11',lines:[{productId:product.id,quantity:2,unitPrice:150}],cashPaid:0,creditPaid:300,idempotencyKey:'sale05-sale'}
+    const sale=await createSale(input)
+    return {store,product,customer,supplier,purchase,sale,input}
+  }
+  const snapshot=async()=>({products:await db.products.toArray(),sales:await db.sales.toArray(),purchases:await db.purchases.toArray(),customers:await db.customers.toArray(),suppliers:await db.suppliers.toArray(),debts:await db.debts.toArray(),stock:await db.stockMovements.toArray(),cash:await db.cashMovements.toArray(),saleReturns:await db.saleReturns.toArray(),purchaseReturns:await db.purchaseReturns.toArray(),outbox:await db.syncOutbox.toArray(),operations:await db.operations.toArray()})
+  it('SALE05-001 refuses new credit sales on unreconciled customer balances but preserves exact replay',async()=>{
+    const {customer,input,sale}=await fixture()
+    await db.customers.update(customer.id,{balance:400})
+    const before=await snapshot()
+    await expect(createSale({...input,idempotencyKey:'sale05-new'})).rejects.toThrow('رصيد العميل لا يطابق الدين المسجل')
+    expect((await createSale(input)).id).toBe(sale.id)
+    expect(await snapshot()).toEqual(before)
+  })
+  it('SALE05-002 refuses returns and cancellations on unreconciled balances even when balance covers the amount',async()=>{
+    const {store,product,customer,supplier,sale,purchase}=await fixture()
+    await db.customers.update(customer.id,{balance:400})
+    await db.suppliers.update(supplier.id,{balance:1100})
+    const before=await snapshot()
+    await expect(createSaleReturn({storeId:store.id,saleId:sale.id,lines:[{productId:product.id,quantity:1}],refundMode:'credit',dateKey:'2026-12-12',idempotencyKey:'sale05-return'})).rejects.toThrow('رصيد العميل لا يطابق الدين المسجل')
+    await expect(cancelSale(store.id,sale.id,'sale05-cancel',undefined,'2026-12-12')).rejects.toThrow('رصيد العميل لا يطابق الدين المسجل')
+    await expect(createPurchaseReturn({storeId:store.id,purchaseId:purchase.id,lines:[{productId:product.id,quantity:1}],dateKey:'2026-12-12',idempotencyKey:'sale05-p-return'})).rejects.toThrow('رصيد المورد لا يطابق الدين المسجل')
+    await expect(cancelPurchase(store.id,purchase.id,'sale05-p-cancel',undefined,'2026-12-12')).rejects.toThrow('رصيد المورد لا يطابق الدين المسجل')
+    expect(await snapshot()).toEqual(before)
+  })
+  it('SALE05-003 rejects returns and cancellations before original invoice dates without any writes',async()=>{
+    const {store,product,sale,purchase}=await fixture()
+    const before=await snapshot()
+    await expect(createSaleReturn({storeId:store.id,saleId:sale.id,lines:[{productId:product.id,quantity:1}],refundMode:'credit',dateKey:'2026-12-09',idempotencyKey:'sale05-backdate'})).rejects.toThrow('تاريخ المرتجع يسبق')
+    await expect(createPurchaseReturn({storeId:store.id,purchaseId:purchase.id,lines:[{productId:product.id,quantity:1}],dateKey:'2026-12-09',idempotencyKey:'sale05-backdate-purchase'})).rejects.toThrow('تاريخ المرتجع يسبق')
+    await expect(cancelSale(store.id,sale.id,'sale05-backdate-cancel',undefined,'2026-12-09')).rejects.toThrow('تاريخ الإلغاء يسبق')
+    await expect(cancelPurchase(store.id,purchase.id,'sale05-backdate-p-cancel',undefined,'2026-12-09')).rejects.toThrow('تاريخ الإلغاء يسبق')
+    expect(await snapshot()).toEqual(before)
+    const result=await createSaleReturn({storeId:store.id,saleId:sale.id,lines:[{productId:product.id,quantity:1}],refundMode:'credit',dateKey:'2026-12-11',idempotencyKey:'sale05-valid-return'})
+    expect(result.saleId).toBe(sale.id)
+    expect(await db.customers.get('customer-1')).toMatchObject({balance:150})
+  })
+})
