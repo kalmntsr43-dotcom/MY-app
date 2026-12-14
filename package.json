@@ -19,7 +19,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
-    "read-excel-file": "9.3.26"
+    "read-excel-file": "9.3.26",
+    "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

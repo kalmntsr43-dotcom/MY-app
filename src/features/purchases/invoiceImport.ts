@@ -1,0 +1,88 @@
+import { csvRows } from '../../domain/products'
+import { parseIntegerAmount, sumSafeIntegers } from '../../domain/money'
+import { multiply, positive, units } from '../../domain/pharmacy'
+import type { Product, ProductVariant, SaleQuantityUnit } from '../../domain/types'
+import type { Line } from '../../data/pharmacyCloud'
+import { calculatePurchaseLineTotal, getPurchaseUnits } from './purchaseDraft'
+
+export const invoiceColumns = ['الصنف','الباركود','الكمية','الوحدة','التكلفة','الإجمالي','التشغيلة','الصلاحية','الإنتاج','موقع التخزين'] as const
+export type ImportRow = { name: string; barcode: string; quantity: string; unit: string; cost: string; total: string; lot: string; expiry: string; made: string; location: string }
+const fields: (keyof ImportRow)[] = ['name','barcode','quantity','unit','cost','total','lot','expiry','made','location']
+const norm = (v: unknown) => String(v ?? '').trim().replace(/\s+/g,' ')
+const aliases: Record<string,keyof ImportRow> = {
+  'الصنف':'name','اسم الصنف':'name','المنتج':'name','الدواء':'name','اسم الدواء':'name','item':'name','description':'name',
+  'الباركود':'barcode','barcode':'barcode','الكمية':'quantity','quantity':'quantity','qty':'quantity',
+  'الوحدة':'unit','unit':'unit','وحدة الشراء':'unit','التكلفة':'cost','تكلفة الوحدة':'cost','سعر الوحدة':'cost','unit cost':'cost','unit price':'cost',
+  'الإجمالي':'total','اجمالي':'total','المبلغ':'total','total':'total','amount':'total',
+  'التشغيلة':'lot','رقم التشغيلة':'lot','batch':'lot','lot':'lot','الصلاحية':'expiry','تاريخ الصلاحية':'expiry','expiry':'expiry',
+  'الإنتاج':'made','تاريخ الإنتاج':'made','production':'made','موقع التخزين':'location','location':'location',
+}
+export function invoiceHeader(cells: unknown[]): (keyof ImportRow)[] | null {
+  const keys = cells.map(v => aliases[norm(v).toLowerCase()])
+  if (keys.some(k=>!k) || new Set(keys).size!==keys.length || !['name','quantity','unit','cost','total'].every(k=>keys.includes(k as keyof ImportRow))) return null
+  return keys
+}
+export function parseInvoiceTable(sheet: unknown[][]): ImportRow[] {
+  const rows = sheet.filter(row=>row.some(v=>norm(v)))
+  if (rows.length<2 || rows.length>101) throw new Error('اختر فاتورة تضم من 1 إلى 100 بند')
+  const keys=invoiceHeader(rows[0])
+  if (!keys) throw new Error('تعذر تمييز أعمدة الفاتورة. استخدم النموذج المرفق أو أدخل البنود يدوياً.')
+  return rows.slice(1).map((cells,index)=>{
+    if(cells.slice(keys.length).some(v=>norm(v))) throw new Error('عمود بلا عنوان في السطر '+(index+2))
+    const result=Object.fromEntries(fields.map(k=>[k,''])) as ImportRow
+    keys.forEach((key,i)=>{
+      if((key==='barcode'||key==='lot') && typeof cells[i]==='number') throw new Error('احفظ الباركود والتشغيلة كنص لحماية الأصفار')
+      const v=cells[i]
+      result[key]=v instanceof Date ? v.toISOString().slice(0,10) : norm(v)
+    })
+    if(!result.name && !result.barcode) throw new Error('صنف غير محدد في السطر '+(index+2))
+    if(fields.some(k=>result[k].length>200)) throw new Error('حقل طويل غير صالح في السطر '+(index+2))
+    return result
+  })
+}
+export async function readInvoiceFile(file: File): Promise<ImportRow[]> {
+  if (file.size<=0 || file.size>8_000_000) throw new Error('اختر ملفاً لا يتجاوز 8 ميجابايت')
+  if (/\.pdf$/i.test(file.name)) return (await import('./readInvoicePdf')).readInvoicePdf(file)
+  if (/\.xlsx$/i.test(file.name)) return parseInvoiceTable(await (await import('read-excel-file/browser')).readSheet(file))
+  if (/\.csv$/i.test(file.name)) return parseInvoiceTable(csvRows((await file.text()).replace(/^\uFEFF/,'')))
+  throw new Error('اختر PDF نصياً أو Excel أو CSV')
+}
+export function matchedProduct(row: ImportRow, products: Product[]): string {
+  const eligible=products.filter(p=>!p.archived)
+  const matches=eligible.filter(p=>row.barcode ? [p.barcode,p.unitBarcode,p.cartonBarcode].includes(row.barcode) :
+    [p.name,[p.name,p.attributes?.strength,p.attributes?.form].filter(Boolean).join(' ')].some(n=>norm(n).toLowerCase()===norm(row.name).toLowerCase()))
+  return matches.length===1?matches[0].id:''
+}
+const unitMap: Record<string,SaleQuantityUnit> = {'حبة':'piece','قطعة':'piece','كرتون':'carton','كيلو':'kilogram','كيلوغرام':'kilogram','نصف كيلو':'half_kilogram','ربع كيلو':'quarter_kilogram','جرام':'gram',piece:'piece',carton:'carton',kg:'kilogram',g:'gram'}
+export type ReviewRow = ImportRow & { productId: string; variantId: string }
+export type RetailImportLine = { productId:string; variantId?:string; quantity:string; unit:SaleQuantityUnit; unitCost:string }
+function validDate(v:string) {return /^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v}
+export function validateImportRow(row: ReviewRow, products: Product[], variants: ProductVariant[], pharmacy: boolean, today: string): { retail?: RetailImportLine; pharmacy?: Line; total:number } {
+  const product=products.find(p=>p.id===row.productId&&!p.archived)
+  if(!product) throw new Error('طابق الصنف أو عرّفه أولاً')
+  const quantity=positive(row.quantity)
+  const cost=parseIntegerAmount(row.cost)
+  const total=parseIntegerAmount(row.total)
+  if(cost<0||total<0) throw new Error('التكلفة أو الإجمالي غير صالح')
+  if(pharmacy){
+    if(product.attributes?.pharmacy!=='1') throw new Error('الصنف ليس تعريفاً صيدلياً')
+    const choice=units(product.attributes||{}).find(u=>norm(u.label)===norm(row.unit))
+    if(!choice) throw new Error('اختر وحدة توريد مسجلة')
+    if(cost<=0 || multiply(multiply(quantity,choice.factor),cost)!==total) throw new Error('الإجمالي لا يطابق تكلفة الوحدة الأساسية ومعامل التعبئة')
+    if(!row.lot.trim()||row.lot.length>100||!validDate(row.expiry)||row.expiry<=today||(row.made&&(!validDate(row.made)||row.made>today||row.made>=row.expiry))) throw new Error('راجع التشغيلة والصلاحية والإنتاج')
+    return {pharmacy:{productId:product.id,quantity,factor:choice.factor,price:cost,number:row.lot.trim(),expires:row.expiry,made:row.made,location:row.location},total}
+  }
+  const unit=unitMap[norm(row.unit).toLowerCase()]
+  if(!unit||!getPurchaseUnits(product.unit).includes(unit)) throw new Error('وحدة الشراء غير مطابقة للصنف')
+  const active=variants.filter(v=>v.productId===product.id&&!v.archived)
+  const variant=active.find(v=>v.id===row.variantId)
+  if((active.length&&!variant)||(row.variantId&&!variant)) throw new Error('حدد خيار الصنف الصحيح')
+  if(variant&&unit!=='piece') throw new Error('اختر الحبة للخيار')
+  if(calculatePurchaseLineTotal(quantity,cost,unit)!==total) throw new Error('إجمالي البند لا يطابق الكمية والتكلفة؛ راجع الخصم أو الضريبة')
+  return {retail:{productId:product.id,variantId:variant?.id,quantity:String(quantity),unit,unitCost:String(cost)},total}
+}
+export function checkInvoiceTotal(lines: {total:number}[], declared: string) {
+  const amount=parseIntegerAmount(declared)
+  if(!lines.length||amount!==sumSafeIntegers(lines.map(l=>l.total))) throw new Error('مجموع البنود لا يطابق إجمالي فاتورة المورد')
+  return amount
+}

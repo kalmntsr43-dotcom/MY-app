@@ -1,3 +1,4 @@
+import { InvoiceImport, type ImportedDraft } from './InvoiceImport'
 import { useReadSnapshot } from '../../components/useReadSnapshot'
 import { loadPurchaseSnapshot, emptySnapshot } from './loadPurchaseSnapshot'
 import { useScopedFlag } from '../../components/useScopedFlag'
@@ -85,6 +86,14 @@ export function PurchasesScreen({ store }: Props) {
   const load = useCallback(() => loadPurchaseSnapshot(store.id), [store.id])
   const { data: { products, suppliers, purchases }, loading, loadError, reload } = useReadSnapshot(store.id, emptySnapshot, load, 'تعذر تحميل بيانات المشتريات')
   const [supplierId, setSupplierId] = useState('')
+  const [importVariants, setImportVariants] = useState<ProductVariant[]>([])
+  const [importReady, setImportReady] = useState(false)
+  useEffect(() => {
+    let active = true
+    setImportReady(false)
+    void db.productVariants.where('storeId').equals(store.id).filter(v=>!v.archived).toArray().then(items=>{if(active){setImportVariants(items);setImportReady(true)}}).catch(()=>{if(active)setImportReady(false)})
+    return ()=>{active=false}
+  }, [store.id, products])
   const [supplierName, setSupplierName] = useState('')
   const [supplierPhone, setSupplierPhone] = useState('')
   const [selectedId, setSelectedId] = useState('')
@@ -265,6 +274,20 @@ export function PurchasesScreen({ store }: Props) {
     }
   }
 
+  async function applyImportedDraft(draft: ImportedDraft) {
+    if(actionLock.current||loading||loadError||!recoveryReady||pendingIntents.some(i=>i.executionState!=='completed')||draftLines.length)throw new Error('أكمل الفاتورة الحالية أو المسودة المعلقة أولاً')
+    if(!suppliers.some(s=>s.id===draft.supplierId)||!draft.retail.length)throw new Error('تعذر مطابقة الفاتورة')
+    // Warn conservatively on identical recorded lines and supplier; this is
+    // not a durable supplier-reference registry across devices.
+    const duplicate=purchases.some(p=>p.status==='confirmed'&&p.supplierId===draft.supplierId&&p.total===draft.total&&p.lines.length===draft.retail.length&&p.lines.every((l,i)=>{const d=draft.retail[i];return l.productId===d.productId&&l.variantId===d.variantId&&l.enteredUnit===d.unit&&l.enteredQuantity===Number(d.quantity)&&l.unitCost===Number(d.unitCost)}))
+    if(duplicate)throw new Error('توجد فاتورة مسجلة بنفس المورد والبنود والإجمالي؛ راجع سجل الشراء قبل إعادة الإدخال')
+    setDraftLines(draft.retail.map(l=>({...l,variantLabel:l.variantId?purchaseVariantLabel(importVariants.find(v=>v.id===l.variantId)):undefined})))
+    setSupplierId(draft.supplierId)
+    setCashPaid(draft.cashPaid)
+    setError('')
+    setSuccess('نُقلت الفاتورة إلى المسودة. راجعها واحفظها من الزر المعتاد.')
+  }
+
   async function savePurchase() {
     setError('')
     setSuccess('')
@@ -414,6 +437,7 @@ export function PurchasesScreen({ store }: Props) {
           <div><p className="text-xs font-bold text-ds-action">بنود الفاتورة</p><h2 className="mt-1 font-bold text-ds-ink dark:text-slate-100">إضافة أصناف للفاتورة</h2></div>
           <span className="text-xs text-slate-500">يمكنك جمع أكثر من صنف في فاتورة واحدة</span>
         </div>
+        {store.role !== 'cashier' && <InvoiceImport key={store.id} products={products} variants={importVariants} suppliers={suppliers} today={''} disabled={!importReady || purchaseBusy || loading || Boolean(loadError) || !recoveryReady || draftLines.length > 0 || pendingIntents.some(i=>i.executionState!=='completed')} onApply={applyImportedDraft}/>}
         <div className="mt-3">
           <BarcodeScanner onResult={handleBarcode} onError={setError} label="مسح باركود الصنف" />
         </div>
