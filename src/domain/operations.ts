@@ -551,6 +551,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       if (!Number.isSafeInteger(customer.balance) || customer.balance < 0) throw new Error('رصيد العميل غير صالح')
       const nextCustomerBalance = customer.balance + input.creditPaid
       if (!Number.isSafeInteger(nextCustomerBalance)) throw new Error('رصيد العميل يتجاوز الحد الحسابي الآمن')
+      await assertPartyLedgerMatches(input.storeId, 'customer', customer.id)
       if (customer.creditLimit > 0 && nextCustomerBalance > customer.creditLimit) throw new Error('تجاوز حد الدين للعميل')
       const debt: Debt = { ...base(input.storeId), partyType: 'customer', partyId: customer.id, referenceId: sale.id, originalAmount: input.creditPaid, remainingAmount: input.creditPaid, dateKey, settled: false }
       await db.debts.put(debt)
@@ -1107,6 +1108,8 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
     if (!sale) throw new Error('الفاتورة غير موجودة')
     if (sale.storeId !== input.storeId) throw new Error('الفاتورة لا تنتمي لهذا المحل')
     if (sale.status !== 'confirmed') throw new Error('لا يمكن إرجاع فاتورة ملغاة')
+    if (operationDate < sale.dateKey) throw new Error('تاريخ المرتجع يسبق تاريخ الفاتورة الأصلية')
+    if (sale.customerId) await assertPartyLedgerMatches(input.storeId, 'customer', sale.customerId)
 
     const previousReturns = await db.saleReturns
       .where('storeId').equals(input.storeId)
@@ -1388,6 +1391,8 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
     if (!purchase) throw new Error('فاتورة الشراء غير موجودة')
     if (purchase.storeId !== input.storeId) throw new Error('فاتورة الشراء لا تنتمي لهذا المحل')
     if (purchase.status !== 'confirmed') throw new Error('لا يمكن إرجاع فاتورة شراء ملغاة')
+    if (operationDate < purchase.dateKey) throw new Error('تاريخ المرتجع يسبق تاريخ الفاتورة الأصلية')
+    if (purchase.supplierId) await assertPartyLedgerMatches(input.storeId, 'supplier', purchase.supplierId)
 
     const previousReturns = await db.purchaseReturns
       .where('storeId').equals(input.storeId)
@@ -1860,6 +1865,7 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
     const sale = await db.sales.get(saleId)
     if (!sale || sale.storeId !== storeId) throw new Error('الفاتورة غير موجودة')
     if (sale.status === 'cancelled') throw new Error('الفاتورة ملغاة مسبقاً؛ استخدم مفتاح العملية الأصلي لاستعادة نتيجة الإلغاء')
+    if (operationDate < sale.dateKey) throw new Error('تاريخ الإلغاء يسبق تاريخ الفاتورة الأصلية')
     const returns = await db.saleReturns.where('storeId').equals(storeId).filter((item) => item.saleId === sale.id).count()
     if (returns > 0) throw new Error('لا يمكن إلغاء فاتورة لها مرتجعات')
     const debts = await db.debts.where('storeId').equals(storeId).filter((debt) => debt.partyType === 'customer' && debt.referenceId === sale.id).toArray()
@@ -1888,6 +1894,7 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
       if (!Number.isSafeInteger(customer.balance) || customer.balance < sale.creditPaid) {
         throw new Error('رصيد العميل لا يسمح بعكس الفاتورة بأمان')
       }
+      await assertPartyLedgerMatches(storeId, 'customer', customer.id)
     }
 
     const reactivatedProductIds = new Set<EntityId>()
@@ -1990,6 +1997,19 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
   })
 }
 
+async function assertPartyLedgerMatches(storeId: EntityId, partyType: 'customer' | 'supplier', partyId: EntityId): Promise<void> {
+  const party = partyType === 'customer' ? await db.customers.get(partyId) : await db.suppliers.get(partyId)
+  const label = partyType === 'customer' ? 'العميل' : 'المورد'
+  const error = `رصيد ${label} لا يطابق الدين المسجل؛ راجع الحساب قبل المتابعة`
+  if (!party || party.storeId !== storeId || !Number.isSafeInteger(party.balance) || party.balance < 0) throw new Error(error)
+  const debts = await db.debts.where('storeId').equals(storeId)
+    .filter(debt => debt.partyType === partyType && debt.partyId === partyId).toArray()
+  if (debts.some(debt => !Number.isSafeInteger(debt.originalAmount) || debt.originalAmount < 0 ||
+      !Number.isSafeInteger(debt.remainingAmount) || debt.remainingAmount < 0 ||
+      debt.remainingAmount > debt.originalAmount || debt.settled !== (debt.remainingAmount === 0))) throw new Error(error)
+  if (sumSafeIntegers(debts.map(debt => debt.remainingAmount)) !== party.balance) throw new Error(error)
+}
+
 function debtHasSettlement(_saleDebtMarker: unknown, debts: Debt[]): boolean {
   return debts.some((debt) => debt.remainingAmount !== debt.originalAmount)
 }
@@ -2011,6 +2031,7 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
     const purchase = await db.purchases.get(purchaseId)
     if (!purchase || purchase.storeId !== storeId) throw new Error('فاتورة الشراء غير موجودة')
     if (purchase.status === 'cancelled') throw new Error('فاتورة الشراء ملغاة مسبقاً؛ استخدم مفتاح العملية الأصلي لاستعادة نتيجة الإلغاء')
+    if (operationDate < purchase.dateKey) throw new Error('تاريخ الإلغاء يسبق تاريخ الفاتورة الأصلية')
     const returns = await db.purchaseReturns.where('storeId').equals(storeId).filter((item) => item.purchaseId === purchase.id).count()
     if (returns > 0) throw new Error('لا يمكن إلغاء فاتورة لها مرتجعات')
     const debts = await db.debts.where('storeId').equals(storeId).filter((debt) => debt.partyType === 'supplier' && debt.referenceId === purchase.id).toArray()
@@ -2029,6 +2050,7 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
           remainingDebtTotal !== purchase.creditPaid) {
         throw new Error('رصيد المورد أو دين الفاتورة لا يطابق قيمة الشراء الآجل؛ تعذر الإلغاء بأمان')
       }
+      await assertPartyLedgerMatches(storeId, 'supplier', supplier.id)
     } else if (debts.length > 0) {
       throw new Error('توجد ديون مرتبطة بفاتورة نقدية؛ يلزم مراجعتها قبل الإلغاء')
     }
