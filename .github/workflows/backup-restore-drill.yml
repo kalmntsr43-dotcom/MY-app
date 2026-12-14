@@ -35,5 +35,7 @@ jobs:
         run: systemd-analyze calendar '*-*-* 02:00:00 Asia/Aden'
       - name: Synthetic failure paths
         run: bash scripts/cloud-backup.test.sh
+      - name: Backup health monitor checks
+        run: bash scripts/cloud-backup-health.test.sh
       - name: Real encrypted backup and isolated restoration
         run: bash scripts/cloud-backup.integration.sh
