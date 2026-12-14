@@ -142,6 +142,15 @@ async function catalogWorkload(browser, size) {
         {...seed,id:'archived-control',name:'NOT-VISIBLE-ARCHIVED',archived:true},
         {...seed,id:'foreign-control',name:'NOT-VISIBLE-FOREIGN',storeId:'foreign-perf10'},
       ])
+      const option = {storeId:seed.storeId,productId:'perf-1',size:'M',color:'Red',quantity:5,stockValue:500,
+        unitCost:100,retailPrice:150,wholesalePrice:130,reorderLevel:1,attributes:{},archived:false,
+        createdAt:seed.createdAt,updatedAt:seed.updatedAt}
+      await db.productVariants.bulkAdd([
+        {...option,id:'live',barcode:'V101'},
+        {...option,id:'archived',barcode:'V101',archived:true},
+        {...option,id:'foreign',barcode:'V101',storeId:'foreign-perf10'},
+        {...option,id:'collision',barcode:'B123',size:'L'},
+      ])
     })
     await page.locator('nav[aria-label="مسارات الاختبار"] a[href="/products"]').click()
     const list=page.locator('.catalog-list')
@@ -182,10 +191,39 @@ async function catalogWorkload(browser, size) {
     assert.equal(await stock.count(),1)
     await stockSearch.fill('NOT-VISIBLE')
     assert.equal(await stock.count(),0)
+    await pos.evaluate(el=>el.addEventListener('click',()=>{
+      const start=performance.now()
+      const frame=()=>{
+        if (document.querySelector('.quick-sale-product-card')?.getClientRects().length) {
+          requestAnimationFrame(()=>{ window.posReadyMs=Math.round(performance.now()-start) })
+        } else if (performance.now()-start<5000) requestAnimationFrame(frame)
+      }
+      requestAnimationFrame(frame)
+    },{capture:true,once:true}))
     await pos.click()
     await page.waitForSelector('.quick-sale-product-card')
     await input.fill('NOT-VISIBLE')
     assert.equal(await page.locator('.quick-sale-product-card').count(),0)
     console.log('PERF10-SCOPE-AND-INVENTORY PASS '+size)
+    await page.waitForFunction(()=>Number.isFinite(window.posReadyMs))
+    const readyMs=await page.evaluate(()=>window.posReadyMs)
+    await input.blur()
+    const scan=async code=>{
+      await page.keyboard.type(code)
+      await page.keyboard.press('Enter')
+    }
+    await scan('B123')
+    await page.getByText(/الباركود مرتبط بأكثر من صنف/).first().waitFor()
+    assert.equal(await page.locator('.quick-sale-line').count(),0)
+    await scan('V101')
+    const line=page.locator('.quick-sale-line')
+    await line.getByText(/PERF10-1/).first().waitFor()
+    assert.equal(await line.count(),1)
+    assert.match(await line.innerText(),/Red/)
+    assert.equal(await line.locator('input[type=number]').first().inputValue(),'1')
+    await scan('V101')
+    await page.waitForFunction(()=>document.querySelector('.quick-sale-line input[type=number]')?.value==='2')
+    assert.equal(await line.count(),1)
+    console.log('PERF10-SCANNER PASS '+JSON.stringify({size,readyMs}))
   } finally { await page.close() }
 }

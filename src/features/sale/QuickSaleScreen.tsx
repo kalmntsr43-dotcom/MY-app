@@ -145,7 +145,8 @@ function ScopedQuickSaleScreen({ store }: Props) {
   const [recoveryReady, setRecoveryReady] = useScopedFlag(recoveryScope)
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem(`favorites-${store.id}`) ?? '[]') as string[]
+      const saved: unknown = JSON.parse(localStorage.getItem(`favorites-${store.id}`) ?? '[]')
+      return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []
     } catch {
       return []
     }
@@ -278,11 +279,13 @@ function ScopedQuickSaleScreen({ store }: Props) {
     try { return parseIntegerAmount(discount || '0') } catch { return null }
   })()
   const discountValue = parsedDiscount ?? 0
-  const subtotal = cartGrossSubtotal(lines)
+  const subtotal = useMemo(() => cartGrossSubtotal(lines), [lines])
   const discountValid = parsedDiscount !== null && Number.isSafeInteger(subtotal) && discountValue >= 0 && discountValue <= subtotal
-  const total = cartSubtotal(lines, discountValue)
+  const total = useMemo(() => cartSubtotal(lines, discountValue), [lines, discountValue])
   const canViewProfit = store.role === 'owner' && canOpenWorkspaceRoute(store.role, '/reports')
-  const estimatedCost = canViewProfit && showProfit ? estimateCartCost(lines, products, productVariants) : null
+  const estimatedCost = useMemo(() => canViewProfit && showProfit
+    ? estimateCartCost(lines, products, productVariants) : null,
+  [canViewProfit, showProfit, lines, products, productVariants])
 
   function changeDiscount(value: string) {
     if (hasPendingSale || checkoutLock.current || customerLock.current || !recoveryReady) return

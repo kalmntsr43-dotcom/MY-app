@@ -17,6 +17,26 @@ function discoveryBuildAudit(): Plugin {
       const sourcePath = (id: string, path: string) => id.split('?')[0].endsWith('/' + path)
       const legacy = ['src/DaftarAlMahallMobile.tsx', 'src/App.css', 'src/components/AppShell.tsx'].map(path => ({ path, inGraph: graph.some(id => sourcePath(id, path)), inChunks: rendered.some(id => sourcePath(id, path)) }))
       if (legacy.some(file => file.inGraph || file.inChunks)) throw new Error('Preserved legacy source entered the live build graph')
+      // Check the whole static dependency graph, including vendor chunks.
+      const roots = Object.values(bundle).filter(file => file.type === 'chunk' && file.isEntry)
+      const visited = new Set<string>()
+      function visit(key: string) {
+        const file = bundle[key]
+        if (!file || file.type !== 'chunk' || visited.has(key)) return
+        visited.add(key)
+        for (const id of Object.keys(file.modules)) {
+          if (/\/node_modules\/(?:pdfjs-dist|@zxing|tesseract.js|read-excel-file)\//.test(id.replaceAll('\\', '/'))) {
+            throw new Error('Scanner or invoice reader was pulled into the initial application')
+          }
+        }
+        file.imports.forEach(visit)
+      }
+      for (const root of roots) visit(root.fileName)
+      const sizes = [...visited].map(key => {
+        const file = bundle[key]
+        return { file: key, bytes: file.type === 'chunk' ? Buffer.byteLength(file.code) : 0 }
+      })
+      console.log('PERF10-STATIC-JS ' + JSON.stringify({ sizes, total: sizes.reduce((sum, row) => sum + row.bytes, 0) }))
       console.log('DESIGN_BUILD_GRAPH ' + JSON.stringify({ graphModules: graph.length, renderedModules: new Set(rendered).size, legacy }))
     },
   }
@@ -44,6 +64,20 @@ function invoiceOcrModels(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Keep stable dependencies cacheable when an application chunk changes.
+  // Scanner, document readers and OCR remain behind their dynamic imports.
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'supabase-client', test: /node_modules[\\/]@supabase[\\/]/ },
+            { name: 'react-runtime', test: /node_modules[\\/](?:react|react-dom|scheduler|react-router|react-router-dom)[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   // Several tests reset the same named fake IndexedDB database. Run test files
   // serially so their delete/open cycles cannot race across workers.
   test: {
