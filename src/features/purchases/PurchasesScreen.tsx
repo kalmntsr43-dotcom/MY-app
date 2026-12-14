@@ -18,6 +18,7 @@ import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Product, ProductVariant, Purchase, SaleQuantityUnit, Store } from '../../domain/types'
 import { NavLink } from 'react-router-dom'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
+import { findProductBarcodeMatches } from '../sale/barcodeLookup'
 import { calculatePurchaseDraftTotal, calculatePurchaseSettlement, calculatePurchaseLineTotal, getPurchaseUnits, previewPurchaseDraft } from './purchaseDraft'
 import { Package, Truck, Wallet } from 'lucide-react'
 import { createArabicPdf, sharePdfViaSystem } from '../../domain/pdfShare'
@@ -239,25 +240,28 @@ export function PurchasesScreen({ store }: Props) {
 
   const handleBarcode = useCallback(async (value: string) => {
     const code = value.trim()
-    const variant = await db.productVariants.where('storeId').equals(store.id).filter((item) => !item.archived && item.barcode === code).first()
-    if (variant) {
-      const product = products.find((item) => item.id === variant.productId)
+    if (!code || actionLock.current || importReference) return
+    const variants = await db.productVariants.where('storeId').equals(store.id)
+      .filter(item => !item.archived && item.barcode?.trim() === code).toArray()
+    const matches = findProductBarcodeMatches(products, code)
+    if (variants.length + matches.length > 1) {
+      setError('الباركود مرتبط بأكثر من صنف أو وحدة؛ راجع بيانات المنتج قبل الشراء')
+      return
+    }
+    if (variants.length === 1) {
+      const variant = variants[0]
+      const product = products.find(item => item.id === variant.productId && !item.archived)
       if (!product) { setError('المنتج المرتبط بباركود الخيار غير موجود'); return }
-      addProductToDraft(product, defaultPurchaseUnit(product), '1', variant.unitCost || defaultUnitCost(product, defaultPurchaseUnit(product)), variant.id, variant)
+      addProductToDraft(product, defaultPurchaseUnit(product), '1', variant.unitCost, variant.id, variant)
       return
     }
-    const cartonProduct = products.find((item) => item.unit === 'piece' && item.cartonBarcode?.trim() === code)
-    if (cartonProduct) {
-      addProductToDraft(cartonProduct, 'carton', '1', defaultUnitCost(cartonProduct, 'carton'))
-      return
-    }
-    const product = products.find((item) => item.unitBarcode?.trim() === code || item.barcode?.trim() === code)
-    if (!product) {
+    const match = matches[0]
+    if (!match) {
       setError(`الباركود غير مرتبط بصنف: ${value}`)
       return
     }
-    addProductToDraft(product)
-  }, [products, store.id, addProductToDraft])
+    addProductToDraft(match.product, match.unit, '1', defaultUnitCost(match.product, match.unit))
+  }, [products, store.id, addProductToDraft, importReference])
 
   async function addSupplier() {
     setError('')
