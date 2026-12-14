@@ -18,7 +18,7 @@ import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Customer, Product, ProductVariant, Sale, SaleQuantityUnit, Store, SuspendedCart } from '../../domain/types'
 import { cartGrossSubtotal, cartSubtotal, estimateCartCost, percentageDiscount, savedSaleProfit, unitQuantity, type CartLine } from './cart'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
-import { findProductBarcodeMatches } from './barcodeLookup'
+import { createProductBarcodeLookup } from './barcodeLookup'
 import { createPosProductSearch } from './posSearch'
 import { normalizeYemenPhone } from '../../domain/phone'
 import { createArabicReceiptPdf, sharePdfViaSystem, sharePdfViaWhatsApp } from '../../domain/pdfShare'
@@ -67,7 +67,17 @@ function ScopedQuickSaleScreen({ store }: Props) {
   const [products, setProducts] = useState<Product[]>([])
   const [productVariants, setProductVariants] = useState<ProductVariant[]>([])
   const [variantPickerProduct, setVariantPickerProduct] = useState<Product | null>(null)
-  const pickerVariants = useMemo(() => variantPickerProduct ? productVariants.filter(variant => variant.productId === variantPickerProduct.id && !variant.archived) : [], [productVariants, variantPickerProduct])
+  const variantsByProduct = useMemo(() => {
+    const grouped = new Map<string, ProductVariant[]>()
+    for (const variant of productVariants) {
+      if (variant.archived) continue
+      const existing = grouped.get(variant.productId)
+      if (existing) existing.push(variant)
+      else grouped.set(variant.productId, [variant])
+    }
+    return grouped
+  }, [productVariants])
+  const pickerVariants = variantPickerProduct ? variantsByProduct.get(variantPickerProduct.id) ?? [] : []
   const variantDialogRef = useRef<HTMLDivElement>(null)
   const variantTriggerRef = useRef<HTMLElement | null>(null)
   useDialogFocus(variantPickerProduct?.id ?? null, () => variantDialogRef.current, () => setVariantPickerProduct(null), () => variantTriggerRef.current)
@@ -236,6 +246,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
     }
   }
 
+  const lookupBarcode = useMemo(() => createProductBarcodeLookup(products), [products])
   const searchCatalog = useMemo(() => createPosProductSearch(products), [products])
   const filtered = useMemo(() => searchCatalog(search), [searchCatalog, search])
 
@@ -290,8 +301,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
   }, [])
 
   const addProduct = useCallback((product: Product, unit: SaleQuantityUnit = product.unit === 'gram' ? 'kilogram' : 'piece') => {
-    const variants = productVariants.filter((variant) => variant.productId === product.id && !variant.archived)
-    if (variants.length > 0) {
+    if ((variantsByProduct.get(product.id)?.length ?? 0) > 0) {
       variantTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
       setVariantPickerProduct(product)
       return
@@ -302,7 +312,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
       if (existing) return current.map((line) => line.product.id === product.id && !line.variantId && line.unit === unit ? { ...line, quantity: line.quantity + 1 } : line)
       return [...current, { product, quantity: 1, unit, unitPrice }]
     })
-  }, [productVariants])
+  }, [variantsByProduct])
 
   function updateLine(index: number, patch: Partial<CartLine>) {
     if (hasPendingSale || checkoutLock.current) return
@@ -341,7 +351,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
     if (paymentOpen || checkoutLock.current || customerLock.current || hasPendingSale) return
     const code = value.trim()
     const variantMatches = code ? productVariants.filter(item => !item.archived && item.barcode?.trim() === code) : []
-    const matches = findProductBarcodeMatches(products, code)
+    const matches = lookupBarcode(code)
     if (variantMatches.length + matches.length > 1) {
       setError('الباركود مرتبط بأكثر من صنف أو وحدة بيع؛ راجع بيانات المنتج قبل البيع')
       return
@@ -358,7 +368,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
     }
     addProduct(match.product, match.unit)
     setError('')
-  }, [products, productVariants, addProduct, addVariant, paymentOpen, hasPendingSale])
+  }, [products, productVariants, lookupBarcode, addProduct, addVariant, paymentOpen, hasPendingSale])
 
   async function suspendCart() {
     if (lines.length === 0 || hasPendingSale || checkoutLock.current) return
