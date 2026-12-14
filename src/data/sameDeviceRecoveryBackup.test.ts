@@ -5,6 +5,7 @@ import {
   createSameDeviceRecoveryBackup,
   restoreSameDeviceRecoveryBackup,
   validateSameDeviceRecoveryBackup,
+  validateSameDeviceRecoveryTables,
 } from './sameDeviceRecoveryBackup'
 
 const deviceId = 'stable-device-identity-A'
@@ -62,6 +63,52 @@ describe('استعادة النسخة على الجهاز نفسه', () => {
       carryingValueImpact:100,referenceId:'purchase-1',dateKey:'2026-12-10',createdAt:timestamp,updatedAt:timestamp})
     const backup=await createSameDeviceRecoveryBackup(deviceId)
     expect((await validateSameDeviceRecoveryBackup(backup,deviceId)).valid).toBe(true)
+  })
+
+  it.each([
+    ['sales', 'customerId', 'customers'],
+    ['purchases', 'supplierId', 'suppliers'],
+    ['saleReturns', 'saleId', 'sales'],
+    ['purchaseReturns', 'purchaseId', 'purchases'],
+    ['paymentAllocations', 'paymentId', 'payments'],
+    ['paymentAllocations', 'debtId', 'debts'],
+    ['stockMovements', 'productId', 'products'],
+  ])('SYNC07 rejects cross-store %s reference %s without altering existing records', async (table, field, target) => {
+    await seedStore()
+    await db.stores.put({
+      id: 'store-2', storeId: 'store-2', createdAt: timestamp, updatedAt: timestamp,
+      name: 'محل ثان', activity: 'grocery', role: 'owner', preventNegativeStock: true,
+    })
+    const backup = await createSameDeviceRecoveryBackup(deviceId)
+    const targetRow = { id: 'foreign-target', storeId: 'store-2', lines: [] }
+    const sourceRow = { id: 'local-source', storeId: 'store-1', [field]: 'foreign-target', lines: [] }
+    const corrupt = {
+      ...backup,
+      tables: { ...backup.tables, [target]: [targetRow], [table]: [sourceRow] },
+    }
+    const result = await validateSameDeviceRecoveryBackup(corrupt, deviceId)
+    expect(result.valid).toBe(false)
+    expect(result.message).toContain('مرجع تابع لمحل آخر')
+    await expect(restoreSameDeviceRecoveryBackup(corrupt, deviceId)).rejects.toThrow('مرجع تابع لمحل آخر')
+    expect(await db.stores.count()).toBe(2)
+    expect(await db.table(table).count()).toBe(0)
+  })
+
+  it('SYNC07 distinguishes a foreign invoice product from an absent historical reference', async () => {
+    await seedStore()
+    await db.stores.put({
+      id: 'store-2', storeId: 'store-2', createdAt: timestamp, updatedAt: timestamp,
+      name: 'محل ثان', activity: 'grocery', role: 'owner', preventNegativeStock: true,
+    })
+    const backup = await createSameDeviceRecoveryBackup(deviceId)
+    const sale = { id: 'historical-sale', storeId: 'store-1', lines: [{ productId: 'historical-product' }] }
+    const legacyTables = { ...backup.tables, sales: [sale] }
+    expect(validateSameDeviceRecoveryTables(legacyTables)).toBeNull()
+    const foreignTables = { ...legacyTables, products: [{ id: 'historical-product', storeId: 'store-2' }] }
+    expect(validateSameDeviceRecoveryTables(foreignTables)).toContain('مرجع تابع لمحل آخر')
+    const ownTables = { ...legacyTables, products: [{ id: 'historical-product', storeId: 'store-1' }] }
+    expect(validateSameDeviceRecoveryTables(ownTables)).toBeNull()
+    expect(sale.lines[0].productId).toBe('historical-product')
   })
 
   it('ينشئ نسخة تشمل الجداول الثلاثين وبصمة سلامة', async () => {
