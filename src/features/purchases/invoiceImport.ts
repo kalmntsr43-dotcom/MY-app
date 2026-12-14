@@ -10,15 +10,15 @@ export type ImportRow = { name: string; barcode: string; quantity: string; unit:
 const fields: (keyof ImportRow)[] = ['name','barcode','quantity','unit','cost','total','lot','expiry','made','location']
 const norm = (v: unknown) => String(v ?? '').trim().replace(/\s+/g,' ')
 const aliases: Record<string,keyof ImportRow> = {
-  'الصنف':'name','اسم الصنف':'name','المنتج':'name','الدواء':'name','اسم الدواء':'name','item':'name','description':'name',
+  'الصنف':'name','اسم الصنف':'name','اسم المنتج':'name','product':'name','product name':'name','item name':'name','المنتج':'name','الدواء':'name','اسم الدواء':'name','item':'name','description':'name',
   'الباركود':'barcode','barcode':'barcode','الكمية':'quantity','quantity':'quantity','qty':'quantity',
-  'الوحدة':'unit','unit':'unit','وحدة الشراء':'unit','التكلفة':'cost','تكلفة الوحدة':'cost','سعر الوحدة':'cost','unit cost':'cost','unit price':'cost',
-  'الإجمالي':'total','اجمالي':'total','المبلغ':'total','total':'total','amount':'total',
+  'الوحدة':'unit','unit':'unit','وحدة الشراء':'unit','التكلفة':'cost','تكلفة الوحدة':'cost','سعر الوحدة':'cost','سعر الشراء':'cost','تكلفة الوحدة الأساسية':'cost','price':'cost','unit cost':'cost','unit price':'cost',
+  'الإجمالي':'total','إجمالي البند':'total','إجمالي الصنف':'total','line total':'total','اجمالي':'total','المبلغ':'total','total':'total','amount':'total',
   'التشغيلة':'lot','رقم التشغيلة':'lot','batch':'lot','lot':'lot','الصلاحية':'expiry','تاريخ الصلاحية':'expiry','expiry':'expiry',
   'الإنتاج':'made','تاريخ الإنتاج':'made','production':'made','موقع التخزين':'location','location':'location',
 }
 export function invoiceHeader(cells: unknown[]): (keyof ImportRow)[] | null {
-  const keys = cells.map(v => aliases[norm(v).toLowerCase()])
+  const keys = cells.map(v => aliases[norm(v).toLowerCase().replace(/[\u200e\u200f\u202a-\u202e]/g,'')])
   if (keys.some(k=>!k) || new Set(keys).size!==keys.length || !['name','quantity','unit','cost','total'].every(k=>keys.includes(k as keyof ImportRow))) return null
   return keys
 }
@@ -42,10 +42,11 @@ export function parseInvoiceTable(sheet: unknown[][]): ImportRow[] {
 }
 export async function readInvoiceFile(file: File): Promise<ImportRow[]> {
   if (file.size<=0 || file.size>8_000_000) throw new Error('اختر ملفاً لا يتجاوز 8 ميجابايت')
+  if (/\.(png|jpe?g|webp)$/i.test(file.name)) return (await import('./invoiceOcr')).readInvoiceImage(file)
   if (/\.pdf$/i.test(file.name)) return (await import('./readInvoicePdf')).readInvoicePdf(file)
   if (/\.xlsx$/i.test(file.name)) return parseInvoiceTable(await (await import('read-excel-file/browser')).readSheet(file))
   if (/\.csv$/i.test(file.name)) return parseInvoiceTable(csvRows((await file.text()).replace(/^\uFEFF/,'')))
-  throw new Error('اختر PDF نصياً أو Excel أو CSV')
+  throw new Error('اختر PDF أو صورة JPG/PNG/WEBP أو Excel أو CSV')
 }
 export function matchedProduct(row: ImportRow, products: Product[]): string {
   const eligible=products.filter(p=>!p.archived)

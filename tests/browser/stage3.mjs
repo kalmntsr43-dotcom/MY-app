@@ -60,6 +60,7 @@ try {
   await page.getByRole('button',{name:'استيراد فاتورة',exact:true}).click()
   await page.getByLabel('ملف الفاتورة',{exact:true}).setInputFiles({name:'purchase.pdf',mimeType:'application/pdf',buffer:purchasePdfFixture()})
   await page.getByText('1. Rice · 2 piece · 200 ر.ي',{exact:true}).waitFor({timeout:30000})
+  await page.getByText('1. Rice · 2 piece · 200 ر.ي',{exact:true}).click()
   assert.equal(await page.getByLabel('مطابقة الصنف',{exact:true}).inputValue(),'stage3-product')
   assert.deepEqual(await snapshot(),beforeImport,'Reading and matching PDF never posts an invoice or alters inventory')
   await page.getByRole('button',{name:'استيراد فاتورة',exact:true}).click()
