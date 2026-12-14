@@ -139,6 +139,19 @@ describe('Pharmacy catalog and dispensing', () => {
     expect(() => allocate(p, [lot], '', 1, 1)).toThrow()
     expect(() => allocate(p, [lot], today, 1, 1, { barcode: 'other' })).toThrow()
   })
+  it('PHARM06-001 rejects impossible calendar dates and invalid lot quantities without offering them for dispensing', () => {
+    for (const expires of ['2027-02-29','2027-02-30','2027-04-31','2027-4-01','2027-04-01T12:00:00Z']) {
+      expect(() => allocate(p,[{...lot,expires}],today,1,1)).toThrow('لا توجد كمية صالحة كافية')
+      expect(filterLot({...lot,expires},today,'90')).toBe(false)
+    }
+    for (const invalidToday of ['2026-11-31','2026-12-32','2026-12-13T00:00:00Z']) {
+      expect(() => allocate(p,[lot],invalidToday,1,1)).toThrow()
+    }
+    for (const quantity of [1.5,Number.MAX_SAFE_INTEGER+1,Infinity]) {
+      expect(() => allocate(p,[{...lot,quantity}],today,1,1)).toThrow()
+    }
+    expect(allocate(p,[{...lot,expires:'2028-02-29'}],today,1,1)).toEqual([{lot:lot.id,quantity:1}])
+  })
   it('parses GS1 fixed and variable fields, separators, check digit and dates', () => {
     const barcode = '00000000000000'
     const value = { barcode, expires: '2028-02-29', number: 'T01', serial: 'X' }
