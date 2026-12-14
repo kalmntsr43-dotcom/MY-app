@@ -644,6 +644,8 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       if (!supplier) throw new Error('المورد غير موجود')
       if (supplier.storeId !== input.storeId) throw new Error('المورد لا ينتمي لهذا المحل')
       if (input.creditPaid > 0) {
+        if (!Number.isSafeInteger(supplier.balance) || supplier.balance < 0) throw new Error('رصيد المورد غير صالح')
+        if (!Number.isSafeInteger(supplier.balance + input.creditPaid)) throw new Error('رصيد المورد يتجاوز الحد الحسابي الآمن')
         const debts = await db.debts.where('storeId').equals(input.storeId)
           .filter(debt => debt.partyType === 'supplier' && debt.partyId === supplier.id).toArray()
         if (debts.some(debt => !Number.isSafeInteger(debt.remainingAmount) || debt.remainingAmount < 0 || debt.settled !== (debt.remainingAmount === 0))) throw new Error('سجلات دين المورد غير صالحة')
