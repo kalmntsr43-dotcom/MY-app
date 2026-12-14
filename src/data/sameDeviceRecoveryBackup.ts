@@ -266,6 +266,7 @@ function validateRows(tables: Record<string, unknown[]>): string | null {
       return 'يوجد مؤشر مزامنة برقم مراجعة غير صالح'
     }
   }
+  const outboxKeysByStore = new Map<unknown, Set<string>>()
   for (const event of tables.syncOutbox as Array<Record<string, unknown>>) {
     if (typeof event.idempotencyKey !== 'string' || !event.idempotencyKey.trim() ||
         !['pending', 'processing', 'conflict'].includes(String(event.status)) ||
@@ -273,6 +274,12 @@ function validateRows(tables: Record<string, unknown[]>): string | null {
         !event.payload || typeof event.payload !== 'object' || Array.isArray(event.payload)) {
       return 'يوجد حدث مزامنة غير صالح أو يفتقد هوية منع التكرار'
     }
+    const keys = outboxKeysByStore.get(event.storeId) ?? new Set<string>()
+    if (keys.has(event.idempotencyKey)) {
+      return 'يوجد مفتاح مزامنة مكرر للمحل نفسه؛ يلزم مراجعة العمليات دون حذفها'
+    }
+    keys.add(event.idempotencyKey)
+    outboxKeysByStore.set(event.storeId, keys)
   }
   for (const intent of tables.operationIntents as Array<Record<string, unknown>>) {
     if (typeof intent.idempotencyKey !== 'string' || !intent.idempotencyKey.trim() ||
