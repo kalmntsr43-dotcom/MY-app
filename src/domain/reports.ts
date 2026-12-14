@@ -13,15 +13,16 @@ export interface ReportRange {
   end: string
 }
 
+function isValidReportDateKey(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < '0001-01-01') return false
+  const parsed = new Date(value + 'T00:00:00.000Z')
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
+
 export function getReportRange(period: ReportPeriod, date = new Date(), custom?: ReportRange): ReportRange {
   if (period === 'custom') {
     if (!custom) throw new Error('حدد بداية الفترة ونهايتها')
-    const isValidDateKey = (value: string) => {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-      const parsed = new Date(value + 'T00:00:00.000Z')
-      return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
-    }
-    if (!isValidDateKey(custom.start) || !isValidDateKey(custom.end) || custom.start > custom.end) {
+    if (!isValidReportDateKey(custom.start) || !isValidReportDateKey(custom.end) || custom.start > custom.end) {
       throw new Error('فترة التقرير غير صالحة؛ تحقق من تاريخ البداية والنهاية')
     }
     return custom
@@ -107,7 +108,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     const key = kind + '_cancel:' + invoice.id
     const dates = cancellationDates.get(key)
     const day = dates?.size === 1 ? [...dates][0] : undefined
-    if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day < invoice.dateKey) {
+    if (!day || !isValidReportDateKey(day) || !isValidReportDateKey(invoice.dateKey) || day < invoice.dateKey) {
       if (invoice.dateKey <= range.end) unresolvedCancellations.add(key)
       return undefined
     }
