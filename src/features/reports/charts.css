@@ -23,4 +23,17 @@
   :root:not([data-motion="off"]) .trend-breakdown { animation:ui-reveal var(--motion-transition) ease-out; }
   :root:not([data-motion="off"]) .report-bar [role="img"] > :last-child:not(.w-px) { animation:report-fill var(--motion-transition) ease-out; transform-origin:right; }
 }
+/* Reduced motion must stop the SVG bars and markers entirely, not just
+   inherit the shared near-zero transition duration. */
+:root[data-motion="off"] .trend-plot :is(.merchant-trend-bar,.trend-marker),
+:root[data-motion="off"] .trend-plot .trend-breakdown {
+  transition:none !important;
+  animation:none !important;
+}
+@media (prefers-reduced-motion:reduce) {
+  :root .trend-plot :is(.merchant-trend-bar,.trend-marker,.trend-breakdown) {
+    transition:none !important;
+    animation:none !important;
+  }
+}
 @keyframes report-fill { from { transform:scaleX(0); } }
