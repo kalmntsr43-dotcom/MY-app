@@ -168,6 +168,48 @@ function validateRows(tables: Record<string, unknown[]>): string | null {
     }
   }
 
+  // Historical archives may omit some referenced rows (including legacy
+  // invoice/product references). Do not invent or delete those records. Reject
+  // a reference only when its actual target is present in another store.
+  const referenceTables = ['products', 'customers', 'suppliers', 'sales', 'purchases', 'payments', 'debts'] as const
+  const ownerByTable = new Map<string, Map<unknown, unknown>>(referenceTables.map(name => [
+    name, new Map((tables[name] as Array<Record<string, unknown>>).map(row => [row.id, row.storeId])),
+  ]))
+  const crossesStore = (table: string, id: unknown, storeId: unknown): boolean => {
+    const owners = ownerByTable.get(table)
+    return Boolean(owners?.has(id) && owners.get(id) !== storeId)
+  }
+  const references = [
+    ['sales', 'customerId', 'customers'],
+    ['purchases', 'supplierId', 'suppliers'],
+    ['saleReturns', 'saleId', 'sales'],
+    ['purchaseReturns', 'purchaseId', 'purchases'],
+    ['paymentAllocations', 'paymentId', 'payments'],
+    ['paymentAllocations', 'debtId', 'debts'],
+    ['suspendedCarts', 'customerId', 'customers'],
+    ['damages', 'productId', 'products'],
+    ['stockMovements', 'productId', 'products'],
+    ['stockCounts', 'productId', 'products'],
+  ] as const
+  for (const [table, field, target] of references) {
+    for (const row of tables[table] as Array<Record<string, unknown>>) {
+      if (crossesStore(target, row[field], row.storeId)) return `يوجد مرجع تابع لمحل آخر في جدول ${table}`
+    }
+  }
+  for (const table of ['debts', 'payments'] as const) {
+    for (const row of tables[table] as Array<Record<string, unknown>>) {
+      const target = row.partyType === 'customer' ? 'customers' : row.partyType === 'supplier' ? 'suppliers' : undefined
+      if (target && crossesStore(target, row.partyId, row.storeId)) return `يوجد مرجع تابع لمحل آخر في جدول ${table}`
+    }
+  }
+  for (const table of ['sales', 'purchases', 'saleReturns', 'purchaseReturns', 'suspendedCarts'] as const) {
+    for (const row of tables[table] as Array<Record<string, unknown>>) {
+      for (const line of row.lines as Array<Record<string, unknown>>) {
+        if (crossesStore('products', line.productId, row.storeId)) return `يوجد مرجع تابع لمحل آخر في جدول ${table}`
+      }
+    }
+  }
+
   for (const term of tables.employeePayTerms as Array<Record<string, unknown>>) {
     if (!findOwned('employees', term.employeeId, term.storeId)) {
       return 'يوجد بند أجر مرتبط بموظف غير موجود أو تابع لمحل آخر'
