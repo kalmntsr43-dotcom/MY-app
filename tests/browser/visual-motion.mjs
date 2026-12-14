@@ -37,9 +37,9 @@ try{
   await report.waitFor()
   await measure(report,'report navigation','animationDuration',120,200)
   await page.getByRole('button',{name:'7 أيام',exact:true}).click()
-  const line=page.locator('.report-trend-svg polyline').first()
-  await line.waitFor({state:'attached'})
-  await measure(line,'report series','animationDuration',120,200)
+  const bar=page.locator('.report-trend-svg .merchant-trend-bar').first()
+  await bar.waitFor({state:'attached'})
+  await measure(bar,'report bar opacity','transitionDuration',100,140)
   const probe=await page.evaluate(()=>{
     const root=document.documentElement,prev={dark:root.classList.contains('dark'),palette:root.dataset.palette}
     const div=document.createElement('div');div.style.cssText='position:fixed;pointer-events:none;inset:0 auto auto 0;transition:none!important'
@@ -69,10 +69,12 @@ try{
   assert.equal(probe.length,120)
   assert.deepEqual(probe.filter(row=>row.ratio<row.required),[])
   await page.evaluate(()=>document.documentElement.dataset.motion='off')
-  await measure(line,'app reduced motion','animationDuration',0,1)
+  await measure(bar,'app reduced motion','transitionDuration',0,1)
+  await measure(bar,'app reduced animation','animationDuration',0,1)
   await page.evaluate(()=>document.documentElement.dataset.motion='on')
   await page.emulateMedia({reducedMotion:'reduce'})
-  await measure(line,'OS reduced motion','animationDuration',0,1)
+  await measure(bar,'OS reduced motion','transitionDuration',0,1)
+  await measure(bar,'OS reduced animation','animationDuration',0,1)
   await measure(report,'OS reduced route motion','animationDuration',0,1)
   assert.deepEqual(await page.evaluate(()=>window.stage3Snapshot()),before)
   console.log('VISUAL-MOTION '+JSON.stringify(evidence.motion))
