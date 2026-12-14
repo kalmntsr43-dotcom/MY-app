@@ -150,7 +150,7 @@ function makeLedger(input: Omit<EmployeeLedgerEntry, 'id' | 'createdAt' | 'updat
 export async function createEmployee(input: { storeId: string; fullName: string; phone?: string; jobTitle?: string; startedOn?: string; notes?: string }): Promise<Employee> {
   const fullName = input.fullName.trim()
   if (!fullName) throw new Error('اكتب اسم الموظف أولاً.')
-  if (input.startedOn !== undefined && !isValidDateKey(input.startedOn)) throw new Error('تاريخ بدء عمل الموظف غير صالح.')
+  if (input.startedOn && !isValidDateKey(input.startedOn)) throw new Error('تاريخ بدء عمل الموظف غير صالح.')
   const timestamp = nowIso()
   const employee: Employee = {
     id: id(), storeId: input.storeId, fullName,
