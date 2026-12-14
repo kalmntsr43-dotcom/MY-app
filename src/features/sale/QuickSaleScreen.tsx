@@ -253,7 +253,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
     setDiscount(value)
     setError('')
     // Existing split amounts are retained for explicit review, never silently redistributed.
-    if (paymentMode === 'credit') {
+    if (paymentMode === 'credit' && (creditEntry || cashPaid !== '' || creditPaid !== '')) {
       try { setCreditPaid(String(cartSubtotal(lines, parseIntegerAmount(value || '0')))) } catch { /* checkout validates */ }
     }
   }
@@ -371,8 +371,8 @@ function ScopedQuickSaleScreen({ store }: Props) {
     setCarts((current) => [cart, ...current])
     setLines([])
     setDiscount('0')
-      setShowPercent(false)
-      setPercentInput('')
+    setShowPercent(false)
+    setPercentInput('')
     setCustomerId('')
     setCashPaid('')
     setCreditPaid('')
@@ -564,6 +564,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
       setCustomerId('')
       setCashPaid('')
       setCreditPaid('')
+      setPaymentMode('cash')
       await reloadAfterSale()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تنفيذ البيع')

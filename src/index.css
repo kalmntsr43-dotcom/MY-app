@@ -2458,7 +2458,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .quick-sale-page .quick-sale-toolbar { border-radius:12px; padding:8px; }
   .quick-sale-page #pos-product-results { grid-template-columns:minmax(0,1fr); gap:7px; margin-block-start:7px; }
   .quick-sale-page .quick-sale-product-card { border-radius:11px; border-block-end:3px solid var(--ds-line); padding:6px 10px; }
-  .quick-sale-page .quick-sale-add-product { min-height:66px; padding:5px 28px 5px 0; }
+  .quick-sale-page .quick-sale-add-product { min-height:66px; padding-block:5px; padding-inline:0 32px; }
   .quick-sale-page .quick-sale-add-product > span:first-child { margin-block-start:0; line-height:1.5; }
   .quick-sale-page .sale-price { display:flex; justify-content:space-between; gap:5px; font-weight:750; }
   .quick-sale-page .sale-favorite { inset-block-start:5px; inset-inline-end:4px; }
@@ -2469,7 +2469,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .quick-sale-page .quick-sale-line + .quick-sale-line { margin-block-start:0; }
   .quick-sale-page .pos-line-quantity { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; margin-block-start:5px; }
   .quick-sale-page .pos-quantity-stepper { display:flex; align-items:center; min-width:0; border:1px solid var(--ds-line); border-radius:9px; background:var(--ds-surface-soft); }
-  .quick-sale-page .pos-quantity-stepper button { min-height:44px; min-width:36px; color:var(--control-focus); font-weight:700; font-size:1.2rem; }
+  .quick-sale-page .pos-quantity-stepper button { min-height:44px; min-width:44px; color:var(--control-focus); font-weight:700; font-size:1.2rem; }
   .quick-sale-page .pos-quantity-stepper input { min-width:0; width:52px; min-height:44px; text-align:center; border:0; padding:2px; font-variant-numeric:tabular-nums; appearance:textfield; }
   .quick-sale-page .pos-quantity-stepper input::-webkit-inner-spin-button { appearance:none; }
   .quick-sale-page .pos-line-sum { font-size:1rem; color:var(--ds-ink); }

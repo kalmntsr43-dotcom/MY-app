@@ -42,6 +42,7 @@ export function estimateCartCost(lines: CartLine[], products: Product[], variant
       if (!product) return null
       const variant = line.variantId ? variants.find(item => item.id === line.variantId && item.productId === product.id && !item.archived) : undefined
       if (line.variantId && !variant) return null
+      if (!line.variantId && variants.some(item => item.productId === product.id && !item.archived)) return null
       const key = JSON.stringify([product.id, variant?.id])
       const quantity = unitQuantity(line.quantity, product, line.unit)
       if (!Number.isSafeInteger(quantity) || quantity <= 0) return null
@@ -53,6 +54,7 @@ export function estimateCartCost(lines: CartLine[], products: Product[], variant
       const reference = variant ? variant.unitCost : product.lastKnownCost
       if (![stock.quantity, stock.stockValue, reference].every(Number.isSafeInteger) || stock.stockValue < 0 || reference < 0) return null
       if (stock.stockValue <= 0 && reference <= 0) return null
+      if (stock.quantity <= 0 && stock.stockValue !== 0) return null
       const known = Math.min(Math.max(0, stock.quantity), quantity)
       const referenceCost = (amount: number) => product.unit === 'gram' && !variant ? calculatePerKilogramLineTotal(amount, reference) : amount * reference
       const carried = known > 0 && stock.stockValue > 0 ? allocateStockCost(stock.stockValue, stock.quantity, known) : referenceCost(known)
