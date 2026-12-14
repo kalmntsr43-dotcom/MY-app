@@ -8,8 +8,11 @@ export function summarizeCatalogStock(products: StockProduct[], variants: StockV
   const activeVariants = variants.filter(variant => !variant.archived)
   const variantParents = new Set(activeVariants.map(variant => variant.productId))
   const lowVariantParents = new Set(activeVariants.filter(variant => variant.quantity <= variant.reorderLevel).map(variant => variant.productId))
-  const lowIds = new Set(active.filter(product => product.quantity > 0 && (variantParents.has(product.id) ? lowVariantParents.has(product.id) : product.quantity <= product.reorderLevel)).map(product => product.id))
-  return { lowIds, active: active.length, low: lowIds.size, out: active.filter(product => product.quantity <= 0).length, archived: products.length - active.length }
+  // A deficit in one option does not consume physical units of another option.
+  const availableVariantParents = new Set(activeVariants.filter(variant => variant.quantity > 0).map(variant => variant.productId))
+  const outIds = new Set(active.filter(product => variantParents.has(product.id) ? !availableVariantParents.has(product.id) : product.quantity <= 0).map(product => product.id))
+  const lowIds = new Set(active.filter(product => !outIds.has(product.id) && (variantParents.has(product.id) ? lowVariantParents.has(product.id) : product.quantity <= product.reorderLevel)).map(product => product.id))
+  return { lowIds, outIds, active: active.length, low: lowIds.size, out: outIds.size, archived: products.length - active.length }
 }
 
 export interface ProductInventorySummary {
@@ -66,7 +69,7 @@ export function buildInventorySummary(products: Product[], variants: ProductVari
     }
 
     const isLowStock = catalog.lowIds.has(product.id)
-    const isOutOfStock = product.quantity <= 0
+    const isOutOfStock = catalog.outIds.has(product.id)
     totalStockValue = addSafe(totalStockValue, stockValue, 'إجمالي قيمة المخزون')
     byProductId.set(product.id, {
       quantity,
