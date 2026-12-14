@@ -18,7 +18,7 @@ import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Customer, Product, ProductVariant, Sale, SaleQuantityUnit, Store, SuspendedCart } from '../../domain/types'
 import { cartGrossSubtotal, cartSubtotal, estimateCartCost, percentageDiscount, savedSaleProfit, unitQuantity, type CartLine } from './cart'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
-import { findProductBarcodeMatch } from './barcodeLookup'
+import { findProductBarcodeMatches } from './barcodeLookup'
 import { filterPosProducts } from './posSearch'
 import { normalizeYemenPhone } from '../../domain/phone'
 import { createArabicReceiptPdf, sharePdfViaSystem, sharePdfViaWhatsApp } from '../../domain/pdfShare'
@@ -338,12 +338,19 @@ function ScopedQuickSaleScreen({ store }: Props) {
 
   const handleBarcode = useCallback((value: string) => {
     if (paymentOpen || checkoutLock.current || customerLock.current || hasPendingSale) return
-    const variant = productVariants.find((item) => item.barcode?.trim() === value.trim())
-    if (variant) {
-      const product = products.find((item) => item.id === variant.productId)
+    const code = value.trim()
+    const variantMatches = code ? productVariants.filter(item => !item.archived && item.barcode?.trim() === code) : []
+    const matches = findProductBarcodeMatches(products, code)
+    if (variantMatches.length + matches.length > 1) {
+      setError('الباركود مرتبط بأكثر من صنف أو وحدة بيع؛ راجع بيانات المنتج قبل البيع')
+      return
+    }
+    if (variantMatches.length === 1) {
+      const variant = variantMatches[0]
+      const product = products.find(item => item.id === variant.productId && !item.archived)
       if (product) { addVariant(product, variant); setError(''); return }
     }
-    const match = findProductBarcodeMatch(products, value)
+    const match = matches[0]
     if (!match) {
       setError(`الباركود غير معروف: ${value}`)
       return
