@@ -2227,7 +2227,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .appearance-preference label { display:flex; align-items:center; min-height:44px; flex:1; cursor:pointer; font-weight:650; }
   .appearance-preference { margin-block:4px; padding-block:5px; }
   #appearance-settings .appearance-preference input {
-    appearance:none; width:50px; height:44px; min-height:44px; position:relative;
+    appearance:none; flex:none; width:50px; height:44px; min-height:44px; position:relative;
     cursor:pointer; background:none; border:0; margin:0;
   }
   .appearance-preference input::before,.appearance-preference input::after {
@@ -2236,10 +2236,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   }
   .appearance-preference input::after {
     width:20px; height:20px; background:white; inset-block-start:12px; inset-inline-start:3px;
-    box-shadow:0 2px 4px #10204144; transition:translate .17s ease-out;
+    box-shadow:0 2px 4px #10204144; transition:inset-inline-start var(--motion-transition) ease-out;
   }
   .appearance-preference input:checked::before { background:var(--control-primary); }
-  .appearance-preference input:checked::after { translate:-24px 0; background:var(--control-ink); }
+  .appearance-preference input:checked::after { inset-inline-start:27px; background:var(--control-ink); }
+  #appearance-settings .appearance-preference input:focus-visible { outline:2px solid var(--control-focus); outline-offset:2px; }
   .settings-directory { margin-block:16px; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
   .page-settings .settings-directory button { min-height:64px; padding:8px 10px; text-align:start; border-radius:18px 18px 7px 18px; }
   .page-settings .settings-directory button:last-child { grid-column:1/-1; }
