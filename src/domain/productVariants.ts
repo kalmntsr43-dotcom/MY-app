@@ -50,14 +50,13 @@ export async function createProductVariant(storeId: EntityId, input: ProductVari
       .where('[storeId+productId]').equals([storeId, product.id])
       .filter((variant) => !variant.archived)
       .toArray()
-    const variantQuantity = activeVariants.reduce((sum, variant) => sum + variant.quantity, 0)
-    const variantStockValue = activeVariants.reduce((sum, variant) => sum + variant.stockValue, 0)
-    const hasValidVariantAggregate = activeVariants.length > 0 &&
-      activeVariants.every((variant) => Number.isSafeInteger(variant.quantity) &&
-        Number.isSafeInteger(variant.stockValue) && variant.stockValue >= 0 &&
-        (variant.quantity > 0 || variant.stockValue === 0)) &&
-      Number.isSafeInteger(variantQuantity) && Number.isSafeInteger(variantStockValue) &&
-      product.quantity === variantQuantity && product.stockValue === variantStockValue
+    const validRows = activeVariants.every((variant) => Number.isSafeInteger(variant.quantity) &&
+      Number.isSafeInteger(variant.stockValue) && variant.stockValue >= 0 &&
+      (variant.quantity > 0 || variant.stockValue === 0))
+    const hasValidVariantAggregate = activeVariants.length > 0 && validRows &&
+      Number.isSafeInteger(product.quantity) && Number.isSafeInteger(product.stockValue) &&
+      activeVariants.reduce((sum, variant) => sum + BigInt(variant.quantity), 0n) === BigInt(product.quantity) &&
+      activeVariants.reduce((sum, variant) => sum + BigInt(variant.stockValue), 0n) === BigInt(product.stockValue)
     if (!hasValidVariantAggregate && (activeVariants.length > 0 || product.quantity !== 0 || product.stockValue !== 0)) {
       throw new Error('لا يمكن إضافة خيار جديد لأن رصيد المنتج العام لا يطابق مجموع أرصدة خياراته الحالية. سوِّ المخزون أولاً حتى لا تختلط الأرصدة القديمة.')
     }
