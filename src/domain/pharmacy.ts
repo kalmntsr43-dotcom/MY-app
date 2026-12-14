@@ -130,11 +130,20 @@ export function matches(p: Product, query: string) {
     .toLowerCase()
     .includes(query.trim().toLowerCase())
 }
+// Accept only exact calendar dates, not Date.parse's normalized invalid dates.
+function calendarDay(value: string): number {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return Number.NaN
+  const timestamp = Date.parse(value + 'T00:00:00.000Z')
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0,10) === value
+    ? timestamp : Number.NaN
+}
+
 export function days(expires: string, today: string) {
-  return (Date.parse(expires) - Date.parse(today)) / 86400000
+  return (calendarDay(expires) - calendarDay(today)) / 86400000
 }
 export function eligible(l: Lot, today: string) {
-  return l.status === 'active' && days(l.expires, today) > 0 && l.quantity > 0
+  return l.status === 'active' && days(l.expires, today) > 0 &&
+    Number.isSafeInteger(l.quantity) && l.quantity > 0
 }
 export function allocate(
   p: Product,
