@@ -1544,22 +1544,34 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 /* Keep all toolbar controls reachable at narrow widths and browser zoom.
    The desktop layout is deliberately unchanged. */
 @container toolbar (max-width:340px) {
-  .workspace-header-row:not(:has(.workspace-store-select)) .workspace-header-actions {
-    flex-wrap:wrap;
-    justify-content:flex-start;
-  }
-  .workspace-header-row:has(.workspace-store-select) {
+  .workspace-header .workspace-header-row {
+    display:grid;
     grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:4px;
   }
-  .workspace-header-row:has(.workspace-store-select) > div:first-child {
+  .workspace-header .workspace-header-row > div:first-child {
     grid-column:1/-1;
+  }
+  .workspace-header .workspace-header-actions {
+    display:contents;
   }
   .workspace-header .workspace-store-select {
     grid-row:2;
     grid-column:1/-1;
   }
-  .workspace-header-row:has(.workspace-store-select) .workspace-layout-switch {
+  .workspace-header .workspace-layout-switch {
     grid-column:span 2;
+    justify-self:stretch;
+    margin-inline-end:0;
+  }
+  .workspace-header .workspace-layout-option {
+    flex:1 1 0;
+    padding-inline:0;
+  }
+  .workspace-header .workspace-header-actions > .ui-button {
+    width:100%;
+    min-width:44px;
+    justify-self:stretch;
   }
 }
 .mobile-menu-sheet { max-width:616px; margin-inline:auto; }
