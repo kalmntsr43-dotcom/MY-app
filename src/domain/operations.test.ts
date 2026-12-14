@@ -2835,3 +2835,24 @@ describe('SALE05 chronology and debt reconciliation',()=>{
     expect(await db.customers.get('customer-1')).toMatchObject({balance:150})
   })
 })
+
+it('SALE05-004 preserves exact repeated-product return receipts and rejects ambiguous mixed references',async()=>{
+  const {store,product}=await seedStore()
+  await openCash({storeId:store.id,openingBalance:2000,idempotencyKey:'sale05-004-opening'})
+  const lines=[{productId:product.id,quantity:2,unitCost:100},{productId:product.id,quantity:2,unitCost:200}]
+  const purchase=await createPurchase({storeId:store.id,lines,cashPaid:600,creditPaid:0,idempotencyKey:'sale05-004-purchase'})
+  const purchaseInput={storeId:store.id,purchaseId:purchase.id,lines:[{productId:product.id,purchaseLineId:purchase.lines[0].lineId,quantity:1},{productId:product.id,purchaseLineId:purchase.lines[1].lineId,quantity:2}],idempotencyKey:'sale05-004-purchase-return'}
+  const purchaseReturn=await createPurchaseReturn(purchaseInput)
+  expect((await createPurchaseReturn({...purchaseInput,lines:[...purchaseInput.lines].reverse()})).id).toBe(purchaseReturn.id)
+  await expect(createPurchaseReturn({...purchaseInput,lines:[{productId:product.id,purchaseLineId:purchase.lines[0].lineId,quantity:2},{productId:product.id,quantity:1}]})).rejects.toThrow('طلب مختلف')
+  await createPurchase({storeId:store.id,lines:[{productId:product.id,quantity:4,unitCost:100}],cashPaid:400,creditPaid:0,idempotencyKey:'sale05-004-restock'})
+  const sale=await createSale({storeId:store.id,lines:[{productId:product.id,quantity:2,unitPrice:150},{productId:product.id,quantity:2,unitPrice:200}],cashPaid:700,creditPaid:0,idempotencyKey:'sale05-004-sale'})
+  const saleInput={storeId:store.id,saleId:sale.id,lines:[{productId:product.id,saleLineId:sale.lines[0].lineId,quantity:1},{productId:product.id,saleLineId:sale.lines[1].lineId,quantity:2}],refundMode:'cash' as const,idempotencyKey:'sale05-004-sale-return'}
+  const returned=await createSaleReturn(saleInput)
+  const before={stock:await db.stockMovements.toArray(),cash:await db.cashMovements.toArray(),outbox:await db.syncOutbox.toArray()}
+  expect((await createSaleReturn({...saleInput,lines:[...saleInput.lines].reverse()})).id).toBe(returned.id)
+  await expect(createSaleReturn({...saleInput,lines:[{productId:product.id,saleLineId:sale.lines[0].lineId,quantity:2},{productId:product.id,quantity:1}]})).rejects.toThrow('طلب مختلف')
+  expect(await db.saleReturns.count()).toBe(1)
+  expect(await db.purchaseReturns.count()).toBe(1)
+  expect({stock:await db.stockMovements.toArray(),cash:await db.cashMovements.toArray(),outbox:await db.syncOutbox.toArray()}).toEqual(before)
+})
