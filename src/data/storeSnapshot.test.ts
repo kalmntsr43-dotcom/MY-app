@@ -93,6 +93,37 @@ describe('تنزيل لقطة المحل المقسمة إلى صفحات', () =
     ])
   })
 
+  it.each(['page', 'finish'] as const)('SYNC07 retries an independent restore safely after a lost %s response', async (failurePoint) => {
+    const firstKey = createStoreRestoreRequestKey()
+    const nextKey = createStoreRestoreRequestKey()
+    const stamp = { created_at: '2026-12-08T10:00:00Z', expires_at: '2026-12-09T10:00:00Z' }
+    const first = { snapshot_id: 'interrupted-snapshot', store_id: 'store-1', total_rows: 2, base_revision: 7 }
+    const next = { snapshot_id: 'fresh-snapshot', store_id: 'store-1', total_rows: 2, base_revision: 8 }
+    const firstPage = { ...first, rows: [row(1,'product','p1')], next_ordinal: 1, done: false }
+    const lastPage = { ...first, rows: [row(2,'store','store-1')], next_ordinal: 2, done: true }
+    const lost = { data: null, error: new Error('network disconnected') }
+    const { client, rpc } = createClient([
+      { data: { ...first, ...stamp }, error: null },
+      { data: firstPage, error: null },
+      ...(failurePoint === 'finish' ? [{ data: lastPage, error: null }] : []),
+      lost,
+      { data: { ...next, ...stamp }, error: null },
+      { data: { ...next, rows: [row(1,'product','p2')], next_ordinal: 1, done: false }, error: null },
+      { data: { ...next, rows: [row(2,'store','store-1')], next_ordinal: 2, done: true }, error: null },
+      { data: true, error: null },
+    ])
+
+    await expect(downloadStoreSnapshot(client, 'store-1', firstKey, 1)).rejects.toThrow('network disconnected')
+    expect(rpc.mock.calls.filter(([name]) => name === 'finish_store_snapshot')).toHaveLength(failurePoint === 'finish' ? 1 : 0)
+    const restored = await downloadStoreSnapshot(client, 'store-1', nextKey, 1)
+    expect(restored.snapshotId).toBe(next.snapshot_id)
+    expect(restored.baseRevision).toBe(8)
+    expect(restored.rows.map(item => item.entity_id)).toEqual(['p2', 'store-1'])
+    expect(rpc.mock.calls.filter(([name]) => name === 'begin_store_snapshot').map(([, args]) => args.p_request_key)).toEqual([firstKey, nextKey])
+    expect(rpc.mock.calls.filter(([name, args]) => name === 'read_store_snapshot' && args.p_snapshot_id === next.snapshot_id).map(([, args]) => args.p_after_ordinal)).toEqual([0, 1])
+    expect(rpc.mock.calls.at(-1)).toEqual(['finish_store_snapshot', { p_snapshot_id: next.snapshot_id }])
+  })
+
   it('يرفض حجم صفحة غير صالح قبل الاتصال بالخادم', async () => {
     const { client, rpc } = createClient([])
 
