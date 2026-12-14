@@ -72,6 +72,7 @@ type SectionId = typeof sections[number]['id']
 function SyncStatusPanel({ store }: { store: Store }) {
   const [summary, setSummary] = useState<SyncQueueSummary | null>(null)
   const [cursorDate, setCursorDate] = useState<string | null>(null)
+  const [intentCount, setIntentCount] = useState<number | null>(null)
   const [failed, setFailed] = useState(false)
   const [online, setOnline] = useState(() => navigator.onLine)
   useEffect(() => {
@@ -79,11 +80,15 @@ function SyncStatusPanel({ store }: { store: Store }) {
     window.addEventListener('online', connection)
     window.addEventListener('offline', connection)
     const subscription = liveQuery(async () => {
-      const [queue, cursor] = await Promise.all([getSyncQueueSummary(store.id), db.syncCursors.get(store.id)])
-      return { queue, date: cursor?.updatedAt ?? null }
+      const [queue, cursor, intents] = await Promise.all([
+        getSyncQueueSummary(store.id),
+        db.syncCursors.get(store.id),
+        db.operationIntents.where('storeId').equals(store.id).count(),
+      ])
+      return { queue, date: cursor?.updatedAt ?? null, intents }
     }).subscribe({
-      next: ({queue, date}) => { setSummary(queue); setCursorDate(date); setFailed(false) },
-      error: () => { setSummary(null); setCursorDate(null); setFailed(true) },
+      next: ({queue, date, intents}) => { setSummary(queue); setCursorDate(date); setIntentCount(intents); setFailed(false) },
+      error: () => { setSummary(null); setCursorDate(null); setIntentCount(null); setFailed(true) },
     })
     return () => { subscription.unsubscribe(); window.removeEventListener('online', connection); window.removeEventListener('offline', connection) }
   }, [store.id])
@@ -97,9 +102,11 @@ function SyncStatusPanel({ store }: { store: Store }) {
       <div><dt>قيد المعالجة</dt><dd>{summary?.processing ?? '—'}</dd></div>
       <div><dt>التعارضات</dt><dd>{summary?.conflict ?? '—'}</dd></div>
       <div><dt>إجمالي قائمة الإرسال المحلية</dt><dd>{summary?.total ?? '—'}</dd></div>
+      <div><dt>عمليات محفوظة تنتظر إقرار نتائجها</dt><dd>{intentCount ?? '—'}</dd></div>
     </dl>
     <p className="mt-3 text-sm">آخر تحديث لمؤشر المزامنة المحلي: {cursorDate && Number.isFinite(Date.parse(cursorDate)) ? new Date(cursorDate).toLocaleString('ar-YE') : 'غير متاح'}</p>
     {failed && <p role="alert" className="mt-2 text-sm">تعذر قراءة حالة المزامنة المحلية.</p>}
+    {((summary?.total ?? 0) > 0 || (intentCount ?? 0) > 0) && <p role="status" className="mt-3 rounded-xl border border-notice-200 bg-notice-50 px-3 py-2 text-sm leading-6 text-notice-900">توجد عمليات محلية لم يكتمل التحقق من نتائجها. لا تمسح بيانات الموقع أو تغيّر الجهاز قبل إكمال المزامنة ومراجعة العمليات؛ قد تفقد ما لم يصل إلى الخادم.</p>}
     <p className="mt-2 text-sm text-[var(--ds-muted)]">لا يثبت اتصال الشبكة أو خلو القائمة اكتمال المزامنة السحابية. راجع شريط حالة المزامنة في مساحة العمل عند الحاجة.</p>
   </section>
 }
@@ -846,6 +853,7 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
             تذكير: يُفضل عمل نسخة احتياطية الآن وحفظها خارج المتصفح.
           </p>
         )}
+        <p className="mt-2 rounded-xl border border-notice-200 bg-notice-50 px-3 py-2 text-sm leading-6 text-notice-900">المزامنة ليست نسخة احتياطية مستقلة. عند فقدان الجهاز قد تضيع العمليات التي لم تصل إلى الخادم. احتفظ بنسخة حديثة خارج الجهاز، وانتبه إلى أن نسخة استعادة الجهاز نفسه لا تُستورد على جهاز مختلف.</p>
         <p className="mt-2 text-sm text-slate-500">أنشئ نسخة استعادة كاملة مرتبطة بهوية هذا المتصفح. الاستعادة تستبدل جميع بيانات قاعدة هذا الجهاز دفعة واحدة، ولا تصلح للنقل إلى متصفح أو جهاز آخر. مسح بيانات الموقع أو تغيير ملف المتصفح يغيّر الهوية ويمنع الاستعادة.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="ui-button ui-button-secondary" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
