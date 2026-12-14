@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useEffectEvent, useSyncExternalStore, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useSyncExternalStore, useRef, useState } from "react";
 import { AuthScreen } from "./features/auth/AuthScreen";
 import { StoreMark } from "./components/StoreMark";
 import { TrialIdentityPanel } from "./features/auth/TrialIdentityPanel";
@@ -96,10 +96,6 @@ export default function App() {
   const [showActivation, setShowActivation] = useState(false);
   const [activationError, setActivationError] = useState("");
   const offlineWindowOpen = useSyncExternalStore(subscribeToConnection, () => offlineWindowValid(offlineLease))
-  const authStartupFailed = useEffectEvent((error: unknown) => {
-    setAuthError(getErrorMessage(error));
-    setAuthLoading(false);
-  })
 
   function startAccessCheck(required: boolean) {
     setAccess(null);
@@ -114,86 +110,91 @@ export default function App() {
     let authEventSeen = false;
     let subscription: { unsubscribe: () => void } | undefined;
 
-    try {
-      const client = getSupabaseClient();
-      const authState = client.auth.onAuthStateChange((event, session) => {
-        if (active) {
-          authEventSeen = true;
-          const nextUserId = session?.user.id ?? null;
-          const actorChanged = currentUserId.current !== nextUserId;
-          if (actorChanged || event === "SIGNED_OUT" || event === "PASSWORD_RECOVERY") {
-            startAccessCheck(Boolean(nextUserId) && event !== "PASSWORD_RECOVERY" && event !== "SIGNED_OUT");
-            warmGrant.current=null;
-            recoveryGeneration.current += 1;
-            recoveryLock.current = false;
-            recoveryActor.current = event === "PASSWORD_RECOVERY" ? nextUserId : null;
-            setRecovering(recoveryActor.current !== null);
-            setNewPassword("");
-            setConfirmPassword("");
-            setRecoveryError("");
-            setRecoveryBusy(false);
-            setRecoverySaved(false);
+    // A discarded StrictMode mount must never start a second session read.
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const client = getSupabaseClient();
+        const authState = client.auth.onAuthStateChange((event, session) => {
+          if (active) {
+            authEventSeen = true;
+            const nextUserId = session?.user.id ?? null;
+            const actorChanged = currentUserId.current !== nextUserId;
+            if (actorChanged || event === "SIGNED_OUT" || event === "PASSWORD_RECOVERY") {
+              startAccessCheck(Boolean(nextUserId) && event !== "PASSWORD_RECOVERY" && event !== "SIGNED_OUT");
+              warmGrant.current=null;
+              recoveryGeneration.current += 1;
+              recoveryLock.current = false;
+              recoveryActor.current = event === "PASSWORD_RECOVERY" ? nextUserId : null;
+              setRecovering(recoveryActor.current !== null);
+              setNewPassword("");
+              setConfirmPassword("");
+              setRecoveryError("");
+              setRecoveryBusy(false);
+              setRecoverySaved(false);
+            }
+            if (event === "PASSWORD_RECOVERY") {
+              accessGeneration.current += 1;
+              activationLock.current = false;
+              setActivationBusy(false);
+              setAccess(null);
+              setVerifiedUserId(null);
+              clearOfflineLease();
+              setOfflineLease(null);
+            }
+            if (event === "SIGNED_OUT") {
+              clearOfflineLease();
+              setOfflineLease(null);
+              setVerifiedUserId(null);
+              setRecovering(false);
+              setNewPassword("");
+              setConfirmPassword("");
+              setRecoveryError("");
+              setActivationCode("");
+              setActivationError("");
+              setShowActivation(false);
+              setAccess(null);
+            }
+            if (actorChanged) {
+              accessGeneration.current+=1;
+              activationLock.current=false;
+              setActivationCode("");
+              setActivationError("");
+              setShowActivation(false);
+              if (currentUserId.current !== null) clearOfflineLease();
+              setOfflineLease(null);
+              setActivationBusy(false);
+            }
+            currentUserId.current = session?.user.id ?? null;
+            setSessionUserId(currentUserId.current);
+            setAnonymousUser(session?.user.is_anonymous===true);
+            setAuthenticated(Boolean(session));
+            setAuthLoading(false);
+            setAuthError("");
           }
-          if (event === "PASSWORD_RECOVERY") {
-            accessGeneration.current += 1;
-            activationLock.current = false;
-            setActivationBusy(false);
-            setAccess(null);
-            setVerifiedUserId(null);
-            clearOfflineLease();
-            setOfflineLease(null);
-          }
-          if (event === "SIGNED_OUT") {
-            clearOfflineLease();
-            setOfflineLease(null);
-            setVerifiedUserId(null);
-            setRecovering(false);
-            setNewPassword("");
-            setConfirmPassword("");
-            setRecoveryError("");
-            setActivationCode("");
-            setActivationError("");
-            setShowActivation(false);
-            setAccess(null);
-          }
-          if (actorChanged) {
-            accessGeneration.current+=1;
-            activationLock.current=false;
-            setActivationCode("");
-            setActivationError("");
-            setShowActivation(false);
-            if (currentUserId.current !== null) clearOfflineLease();
-            setOfflineLease(null);
-            setActivationBusy(false);
-          }
-          currentUserId.current = session?.user.id ?? null;
-          setSessionUserId(currentUserId.current);
-          setAnonymousUser(session?.user.is_anonymous===true);
-          setAuthenticated(Boolean(session));
-          setAuthLoading(false);
-          setAuthError("");
-        }
-      });
-      subscription = authState.data.subscription;
+        });
+        subscription = authState.data.subscription;
 
-      void client.auth.getSession().then(({ data, error }) => {
-        // A late startup read may not replace a newer auth callback.
-        if (!active || authEventSeen) return;
-        if (error) throw error;
-        startAccessCheck(Boolean(data.session));
-        currentUserId.current = data.session?.user.id ?? null;
-        setSessionUserId(currentUserId.current);
-        setAnonymousUser(data.session?.user.is_anonymous===true);
-        setAuthenticated(Boolean(data.session));
-        setAuthLoading(false);
-      }).catch((error: unknown) => {
-        if (!active || authEventSeen) return;
+        void client.auth.getSession().then(({ data, error }) => {
+          // A late startup read may not replace a newer auth callback.
+          if (!active || authEventSeen) return;
+          if (error) throw error;
+          startAccessCheck(Boolean(data.session));
+          currentUserId.current = data.session?.user.id ?? null;
+          setSessionUserId(currentUserId.current);
+          setAnonymousUser(data.session?.user.is_anonymous===true);
+          setAuthenticated(Boolean(data.session));
+          setAuthLoading(false);
+        }).catch((error: unknown) => {
+          if (!active || authEventSeen) return;
+          setAuthError(getErrorMessage(error));
+          setAuthLoading(false);
+        });
+      } catch (error) {
         setAuthError(getErrorMessage(error));
         setAuthLoading(false);
-      });
-    } catch (error) {
-      authStartupFailed(error);
-    }
+      }
+    });
 
     return () => {
       active = false;

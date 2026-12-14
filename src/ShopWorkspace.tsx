@@ -345,7 +345,13 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
   // This mount owns exactly one hydration. Rechecking account state must not
   // trigger a second load or recreate a store while an outbox is being read.
   const initializeWorkspace = useEffectEvent(loadStore)
-  useEffect(() => { void initializeWorkspace() }, [])
+  useEffect(() => {
+    let active = true
+    queueMicrotask(() => {
+      if (active) void initializeWorkspace()
+    })
+    return () => { active = false }
+  }, [])
 
   function retryLoad() {
     if (workspaceLoadInFlight.current) return

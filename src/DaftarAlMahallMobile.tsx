@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { normalizeCheckoutDraft } from "./features/sale/normalizeCheckoutDraft";
+import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { BrowserMultiFormatReader } from "@zxing/browser";
 import { calculatePosCheckoutTotals, calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, findInsufficientStockProduct, getCartCheckoutDetails, shouldAcceptCameraBarcode, updateCartCheckoutDetails } from "./features/sale/posSearch";
 import {
@@ -703,28 +704,25 @@ export function DaftarAlMahallMobile() {
   const [supplierExtraTakenAmount, setSupplierExtraTakenAmount] =
     useState<number>(0);
 
-  useEffect(() => {
-    setSettingsStoreName(session.storeName);
-    setSettingsGovernorate(session.governorate);
-    setSettingsDistrict(session.district);
-    setSettingsActivity(session.activity);
-    setSettingsCloseTime(session.closeTime);
-    setSettingsCashierPinInput(session.cashierPin);
-    setSupMerchantName(previous => !previous.trim() && session.storeName ? session.storeName : previous);
-  }, [
-    session.storeName,
-    session.governorate,
-    session.district,
-    session.activity,
-    session.closeTime,
-    session.cashierPin,
-  ]);
+  const storageFailed = useEffectEvent((message: string) => setSettingsNotice(message));
+  const feedbackTimer = useRef<number | undefined>(undefined);
+  const focusTimer = useRef<number | undefined>(undefined);
+  const copiedTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => {
+    window.clearTimeout(feedbackTimer.current);
+    window.clearTimeout(focusTimer.current);
+    window.clearTimeout(copiedTimer.current);
+  }, []);
+  const focusScanner = () => {
+    window.clearTimeout(focusTimer.current);
+    focusTimer.current = window.setTimeout(() => barcodeInputRef.current?.focus(), 0);
+  };
 
   useEffect(() => {
     try {
       localStorage.setItem(SESSION_KEY, JSON.stringify(session));
     } catch {
-      setSettingsNotice("تعذر حفظ إعدادات الجلسة على هذا الجهاز. لا تغلق التطبيق قبل تصدير نسخة احتياطية.");
+      storageFailed("تعذر حفظ إعدادات الجلسة على هذا الجهاز. لا تغلق التطبيق قبل تصدير نسخة احتياطية.");
     }
   }, [session]);
 
@@ -741,25 +739,36 @@ export function DaftarAlMahallMobile() {
       };
       localStorage.setItem(DATA_KEY, JSON.stringify(payload));
     } catch {
-      setSettingsNotice("تعذر حفظ بيانات المحل على هذا الجهاز، وقد تكون مساحة التخزين ممتلئة. صدّر نسخة احتياطية فوراً.");
+      storageFailed("تعذر حفظ بيانات المحل على هذا الجهاز، وقد تكون مساحة التخزين ممتلئة. صدّر نسخة احتياطية فوراً.");
     }
   }, [products, customers, supplierBills, expenses, invoices, wallets, debtCollectionsYer]);
 
   const showCompletionSignal = (title: string, detail: string) => {
     const id = Date.now();
     setCompletionBanner({ id, title, detail });
-    setTimeout(() => {
+    window.clearTimeout(feedbackTimer.current);
+    feedbackTimer.current = window.setTimeout(() => {
       setCompletionBanner((prev) => (prev?.id === id ? null : prev));
     }, 3200);
   };
 
+  const [trialClock, setTrialClock] = useState(Date.now);
+  useEffect(() => {
+    const tick = () => setTrialClock(Date.now());
+    const timer = window.setInterval(tick, 60000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, []);
   const trialStatus = useMemo(() => {
-    const elapsed = Math.max(0, Date.now() - session.trialStartedAt);
+    const elapsed = Math.max(0, trialClock - session.trialStartedAt);
     const remainingMs = Math.max(0, THIRTY_DAYS_MS - elapsed);
     const remainingDays = Math.ceil(remainingMs / (24 * 60 * 60 * 1000));
     const isExpired = remainingMs <= 0;
     return { remainingDays, isExpired };
-  }, [session.trialStartedAt]);
+  }, [session.trialStartedAt, trialClock]);
 
   const isOwner = session.role === "owner";
   const currentTheme =
@@ -844,35 +853,12 @@ export function DaftarAlMahallMobile() {
 
 
 
-  useEffect(() => {
-    if (
-      !isOwner &&
-      !session.cashierPermissions.allowDiscount &&
-      discountInput > 0
-    ) {
-      setDiscountInput(0);
-    }
-  }, [isOwner, session.cashierPermissions.allowDiscount, discountInput, setDiscountInput]);
-
-  useEffect(() => {
-    if (
-      !isOwner &&
-      !session.cashierPermissions.allowCreditSale &&
-      settlementType === "آجل"
-    ) {
-      setSettlementType("نقد");
-    }
-  }, [isOwner, session.cashierPermissions.allowCreditSale, settlementType, setSettlementType]);
-
-  useEffect(() => {
-    // A cash cart must match its total; an unpaid credit balance must not be negative.
-    // Skip identical writes so the complete dependency list cannot create a render loop.
-    if (settlementType === "نقد") {
-      if (paidAmountInput !== cartSummary.totalDisplay) setPaidAmountInput(cartSummary.totalDisplay);
-    } else if (paidAmountInput > cartSummary.totalDisplay) {
-      setPaidAmountInput(cartSummary.totalDisplay);
-    }
-  }, [settlementType, cartSummary.totalDisplay, paidAmountInput, setPaidAmountInput]);
+  // Correct the active draft before painting, preserving the original clamps.
+  const checkoutPatch = normalizeCheckoutDraft(
+    activeCartCheckout, cartSummary.totalDisplay,
+    allowDiscount, isOwner || session.cashierPermissions.allowCreditSale
+  );
+  if (checkoutPatch) updateActiveCartCheckout(checkoutPatch);
 
   const handleAddCustomWallet = () => {
     const name = customWalletInput.trim();
@@ -909,6 +895,13 @@ export function DaftarAlMahallMobile() {
     cleanDistrict: string
   ) => {
     const now = Date.now();
+    setSettingsStoreName(cleanStoreName);
+    setSettingsGovernorate(governorate);
+    setSettingsDistrict(cleanDistrict);
+    setSettingsActivity(activity);
+    setSettingsCloseTime(closeTime || "22:00");
+    setSettingsCashierPinInput(session.cashierPin);
+    setSupMerchantName(previous => previous.trim() ? previous : cleanStoreName);
     setSession((prev) => ({
       ...prev,
       isAuthenticated: true,
@@ -1017,6 +1010,10 @@ export function DaftarAlMahallMobile() {
   const handleSaveStoreIdentitySettings = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = settingsStoreName.trim() || "محل النور التجاري";
+    setSettingsStoreName(cleanName);
+    setSettingsDistrict(settingsDistrict.trim());
+    setSettingsCloseTime(settingsCloseTime || "22:00");
+    setSupMerchantName(previous => previous.trim() ? previous : cleanName);
     setSession((prev) => ({
       ...prev,
       storeName: cleanName,
@@ -1052,6 +1049,7 @@ export function DaftarAlMahallMobile() {
         ? trimmedCashier
         : prev.cashierPin,
     }));
+    setSettingsCashierPinInput(/^\d{4,8}$/.test(trimmedCashier) ? trimmedCashier : session.cashierPin);
     setSettingsOwnerPinInput("");
     setSettingsNotice("تم تحديث رموز الدخول (المالك / الكاشير) بنجاح.");
     showCompletionSignal("تم تحديث الرموز", "تم حفظ رموز الدخول الآمنة");
@@ -1093,6 +1091,7 @@ export function DaftarAlMahallMobile() {
 
   const handleResetTrialWindow = () => {
     const now = Date.now();
+    setTrialClock(now);
     setSession((prev) => ({
       ...prev,
       trialStartedAt: now,
@@ -1433,9 +1432,7 @@ export function DaftarAlMahallMobile() {
     if (!barcodeInput.trim()) return;
     processBarcodeValue(barcodeInput);
     setBarcodeInput("");
-    if (scannerModeEnabled) {
-      setTimeout(() => barcodeInputRef.current?.focus(), 0);
-    }
+    if (scannerModeEnabled) focusScanner();
   };
 
   const applyScannedCodeToStockForm = (code: string) => {
@@ -1456,69 +1453,63 @@ export function DaftarAlMahallMobile() {
     }
   };
 
-  useEffect(() => {
-    if (!session.isAuthenticated || !scannerModeEnabled) {
-      return;
+  const onScannerKey = useEffectEvent((e: KeyboardEvent) => {
+    if (pinModalOpen || cameraModalOpen) return;
+    const target = e.target as HTMLElement | null;
+    const isStockBarcodeField =
+      target === stockCartonBarcodeRef.current ||
+      target === stockUnitBarcodeRef.current;
+
+    const isTypingElsewhere =
+      target &&
+      target !== barcodeInputRef.current &&
+      !isStockBarcodeField &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable);
+
+    if (isTypingElsewhere) return;
+
+    const now = Date.now();
+    const elapsed = now - fastScanBufferRef.current.lastTime;
+    if (elapsed > 250) {
+      fastScanBufferRef.current.code = "";
     }
-    if (activeTab !== "pos" && activeTab !== "stock") {
-      return;
-    }
+    fastScanBufferRef.current.lastTime = now;
 
-    const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if (pinModalOpen || cameraModalOpen) return;
-      const target = e.target as HTMLElement | null;
-      const isStockBarcodeField =
-        target === stockCartonBarcodeRef.current ||
-        target === stockUnitBarcodeRef.current;
-
-      const isTypingElsewhere =
-        target &&
-        target !== barcodeInputRef.current &&
-        !isStockBarcodeField &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable);
-
-      if (isTypingElsewhere) return;
-
-      const now = Date.now();
-      const elapsed = now - fastScanBufferRef.current.lastTime;
-      if (elapsed > 250) {
-        fastScanBufferRef.current.code = "";
-      }
-      fastScanBufferRef.current.lastTime = now;
-
-      if (e.key === "Enter") {
-        const scanned = fastScanBufferRef.current.code.trim();
-        fastScanBufferRef.current.code = "";
-        if (scanned.length >= 3 && target !== barcodeInputRef.current) {
-          if (activeTab === "stock") {
-            e.preventDefault();
-            if (target === stockUnitBarcodeRef.current) {
-              setNewProdUnitBc(scanned);
-            } else {
-              setNewProdCartonBc(scanned);
-            }
-            setStockNotice(`تم إدخال الباركود عبر القارئ: ${scanned}`);
-          } else if (activeTab === "pos") {
-            e.preventDefault();
-            processBarcodeValue(scanned);
-            setBarcodeInput("");
-            window.setTimeout(() => barcodeInputRef.current?.focus(), 0);
+    if (e.key === "Enter") {
+      const scanned = fastScanBufferRef.current.code.trim();
+      fastScanBufferRef.current.code = "";
+      if (scanned.length >= 3 && target !== barcodeInputRef.current) {
+        if (activeTab === "stock") {
+          e.preventDefault();
+          if (target === stockUnitBarcodeRef.current) {
+            setNewProdUnitBc(scanned);
+          } else {
+            setNewProdCartonBc(scanned);
           }
+          setStockNotice(`تم إدخال الباركود عبر القارئ: ${scanned}`);
+        } else if (activeTab === "pos") {
+          e.preventDefault();
+          processBarcodeValue(scanned);
+          setBarcodeInput("");
+          focusScanner();
         }
-        return;
       }
+      return;
+    }
 
-      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        fastScanBufferRef.current.code += e.key;
-      }
-    };
-
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      fastScanBufferRef.current.code += e.key;
+    }
+  });
+  useEffect(() => {
+    if (!session.isAuthenticated || !scannerModeEnabled || (activeTab !== "pos" && activeTab !== "stock")) return;
+    const handleGlobalKeyDown = (event: KeyboardEvent) => onScannerKey(event);
     window.addEventListener("keydown", handleGlobalKeyDown);
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
-  });
+  }, [session.isAuthenticated, scannerModeEnabled, activeTab]);
 
   // Keep the HID scanner's input target ready whenever the cashier returns to POS.
   useEffect(() => {
@@ -1529,6 +1520,8 @@ export function DaftarAlMahallMobile() {
     return () => window.clearTimeout(focusId);
   }, [activeTab, cameraModalOpen, scannerModeEnabled, session.isAuthenticated]);
 
+  const readCameraProduct = useEffectEvent(processBarcodeValue);
+  const readCameraField = useEffectEvent(applyScannedCodeToStockForm);
   useEffect(() => {
     let cancelled = false;
     let controls: { stop: () => void } | null = null;
@@ -1569,14 +1562,14 @@ export function DaftarAlMahallMobile() {
             const code = result.getText().trim();
 
             if (cameraTargetField) {
-              applyScannedCodeToStockForm(code);
+              readCameraField(code);
               setCameraStatusText(`تم التقاط الباركود: ${code}`);
               setCameraModalOpen(false);
               setCameraTargetField(null);
               return;
             }
 
-            const added = processBarcodeValue(code);
+            const added = readCameraProduct(code);
             setCameraStatusText(
               added
                 ? `تمت إضافة ${code} — وجّه الكاميرا إلى المنتج التالي دون إغلاقها.`
@@ -2275,7 +2268,8 @@ export function DaftarAlMahallMobile() {
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(summaryText).catch(() => {});
     setReportCopied(true);
     showCompletionSignal("تم نسخ التقرير", "جاهز للصق أو الإرسال");
-    setTimeout(() => setReportCopied(false), 2500);
+    window.clearTimeout(copiedTimer.current);
+    copiedTimer.current = window.setTimeout(() => setReportCopied(false), 2500);
   };
   if (!session.isAuthenticated) {
     return (
@@ -2888,16 +2882,7 @@ export function DaftarAlMahallMobile() {
                     <button
                       type="button"
                       onClick={() => {
-                        setScannerModeEnabled((v) => {
-                          const next = !v;
-                          if (next) {
-                            setTimeout(
-                              () => barcodeInputRef.current?.focus(),
-                              0
-                            );
-                          }
-                          return next;
-                        });
+                        setScannerModeEnabled((value) => !value);
                       }}
                       className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1 transition ${
                         scannerModeEnabled
