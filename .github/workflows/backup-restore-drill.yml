@@ -1,0 +1,29 @@
+name: Isolated backup restore drill
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'scripts/cloud-backup*.sh'
+      - 'ops/backup/**'
+      - '.github/workflows/backup-restore-drill.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install local test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql postgresql-client age
+      - name: Validate daily schedule
+        run: systemd-analyze calendar '*-*-* 02:00:00 Asia/Aden'
+      - name: Synthetic failure paths
+        run: bash scripts/cloud-backup.test.sh
+      - name: Real encrypted backup and isolated restoration
+        run: bash scripts/cloud-backup.integration.sh
