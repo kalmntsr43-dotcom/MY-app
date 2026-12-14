@@ -3,6 +3,14 @@ set -euo pipefail
 
 # Run exclusively in disposable local CI database, never the hosted project.
 DB_URL="${SUPABASE_DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
+# Fail closed before creating test identities or touching any business table.
+# Accept only the disposable Supabase CLI endpoint, with no URI overrides.
+case "$DB_URL" in
+  postgresql://postgres:postgres@127.0.0.1:54322/postgres|postgresql://postgres:postgres@localhost:54322/postgres|postgresql://postgres:postgres@\[::1\]:54322/postgres) ;;
+  *) echo 'FAIL: Stage 3 concurrency tests require the disposable local Supabase database.' >&2; exit 1 ;;
+esac
+# libpq environment host/service overrides must not redirect the local URL.
+unset PGHOSTADDR PGSERVICE PGSERVICEFILE
 uuid() { cat /proc/sys/kernel/random/uuid; }
 USER_ID="$(uuid)"
 SALE_FIRST="$(uuid)"
@@ -221,9 +229,12 @@ if run_sql "$(reference_sql "$REF_PURCHASE_B" "$REF_DEBT_B" "$REF_LINE_B" 'db01-
 fi
 wait "$pid"
 grep -q 'supplier_invoice_reference_conflict' "$ERR"
-counts="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "select (select count(*) from public.purchases where store_id='$REF_STORE'),(select quantity from public.products where id='$REF_PRODUCT'),(select balance from public.suppliers where id='$REF_SUPPLIER'),(select count(*) from public.debts where store_id='$REF_STORE'),(select count(*) from public.sync_entity_mappings where store_id='$REF_STORE' and source_event_key='db01-ref-device-b');")"
+reference_state_sql="select (select count(*) from public.purchases where store_id='$REF_STORE'),(select quantity from public.products where id='$REF_PRODUCT'),(select balance from public.suppliers where id='$REF_SUPPLIER'),(select count(*) from public.debts where store_id='$REF_STORE'),(select count(*) from public.sync_entity_mappings where store_id='$REF_STORE' and source_event_key='db01-ref-device-b');"
+counts="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "$reference_state_sql")"
 [[ "$counts" == '1|1|100|1|0' ]] || { echo "FAIL: duplicate supplier invoice partial writes: $counts"; exit 1; }
 run_sql "$(reference_sql "$REF_PURCHASE_A" "$REF_DEBT_A" "$REF_LINE_A" 'db01-ref-device-a' 'inv-001')" >/dev/null
+replayed_counts="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "$reference_state_sql")"
+[[ "$replayed_counts" == "$counts" ]] || { echo "FAIL: supplier reference replay changed financial or stock state: $replayed_counts"; exit 1; }
 echo 'PASS: DB01 independent device supplier-reference race rejected duplicate and legitimate replay preserved.'
 
 
@@ -305,7 +316,16 @@ if run_sql "$(rest_refund_sql "$REST_CREDIT_A" db01-rest-late-credit)" >"$ERR" 2
 fi
 wait "$pid"
 grep -q 'inventory_day_closed' "$ERR"
-counts="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "select (select balance from public.customers where id='$REST_CUSTOMER'),(select sum(remaining_amount) from public.debts where store_id='$REST_STORE'),(select status from public.sales where store_id='$REST_STORE' and restaurant_order_id='$REST_CREDIT_A'),(select count(*) from public.restaurant_order_refunds where store_id='$REST_STORE');")"
+restaurant_close_state_sql="select (select balance from public.customers where id='$REST_CUSTOMER'),(select sum(remaining_amount) from public.debts where store_id='$REST_STORE'),(select status from public.sales where store_id='$REST_STORE' and restaurant_order_id='$REST_CREDIT_A'),(select count(*) from public.restaurant_order_refunds where store_id='$REST_STORE');"
+counts="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "$restaurant_close_state_sql")"
 [[ "$counts" == '12000|12000|confirmed|1' ]] || { echo "FAIL: restaurant close reconciliation: $counts"; exit 1; }
+# Verify the completed refund replay cannot mutate either the closed-day
+# credit reconciliation or the cash account / refund movement count.
+restaurant_refund_state_sql="select (select balance from public.cash_accounts where store_id='$REST_STORE'),(select count(*) from public.cash_movements where store_id='$REST_STORE' and movement_type='sale_return');"
+refund_before="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "$restaurant_refund_state_sql")"
+[[ "$refund_before" == '0|1' ]] || { echo "FAIL: unexpected refund state before replay: $refund_before"; exit 1; }
 run_sql "$(rest_refund_sql "$REST_CASH_A" db01-rest-refund-a)" >/dev/null
+replayed_counts="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "$restaurant_close_state_sql")"
+refund_after="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "$restaurant_refund_state_sql")"
+[[ "$replayed_counts" == "$counts" && "$refund_after" == "$refund_before" ]] || { echo "FAIL: refund replay changed closed-day state: $replayed_counts / $refund_after"; exit 1; }
 echo 'PASS: DB01 concurrent day close rejects zero-cash cancellation and preserves completed refund replay.'
