@@ -53,12 +53,19 @@ try {
   const switchCss=()=>motion.evaluate(el=>{
     const knob=getComputedStyle(el,'::after')
     const field=getComputedStyle(el)
-    return {inset:knob.insetInlineStart,width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height,outline:field.outlineStyle}
+    return {inset:knob.insetInlineStart,transition:knob.transitionProperty,width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height,outline:field.outlineStyle}
   })
   await page.emulateMedia({reducedMotion:'reduce'})
+  await page.locator('#appearance-motion-system-note').waitFor()
   await motion.setChecked(false)
-  assert.equal((await switchCss()).inset,'3px')
+  assert.equal(await motion.isChecked(),false)
+  const uncheckedSwitch=await switchCss()
+  assert.equal(uncheckedSwitch.transition,'none')
+  assert.equal(uncheckedSwitch.inset,'3px')
   await motion.focus()
+  await motion.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'appearance-motion')
   await motion.press('Space')
   assert.equal(await motion.isChecked(),true)
   const checkedSwitch=await switchCss()
