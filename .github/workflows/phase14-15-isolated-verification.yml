@@ -2,6 +2,14 @@ name: Phase 14-15 isolated database verification
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - 'supabase/migrations/**'
+      - 'scripts/phase14/**'
+      - 'scripts/phase15/**'
+      - '.github/workflows/phase14-15-isolated-verification.yml'
   pull_request:
     branches:
       - master
