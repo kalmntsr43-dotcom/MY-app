@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Product } from '../../domain/types'
-import { findProductBarcodeMatch, findProductBarcodeMatches } from './barcodeLookup'
+import { createProductBarcodeLookup, findProductBarcodeMatch, findProductBarcodeMatches } from './barcodeLookup'
 
 const products: Product[] = [
   {
@@ -46,4 +46,39 @@ it('INV04-006 refuses ambiguous legacy unit/carton codes and duplicated cross-pr
   expect(findProductBarcodeMatch([products[0],duplicate],'UNIT-1')).toBeUndefined()
   expect(findProductBarcodeMatch([products[0],{...duplicate,archived:true}],'UNIT-1')).toMatchObject({product:{id:'p1'},unit:'piece'})
   expect(findProductBarcodeMatches(products,'UNIT-1')).toHaveLength(1)
+})
+
+describe('PERF10 indexed scanner lookup', () => {
+  it('preserves order, ambiguity, legacy aliases, archived exclusions and units', () => {
+    const catalog = [
+      ...products,
+      { ...products[0], id: 'ambiguous', barcode: 'CARTON-1', unitBarcode: 'UNIT-1' },
+      { ...products[1], id: 'duplicate', barcode: 'UNIT-1', cartonBarcode: 'CARTON-1' },
+      { ...products[0], id: 'archived', archived: true },
+      { ...products[0], id: 'trimmed', barcode: ' SPACE ', unitBarcode: 'SPACE' },
+    ]
+    const lookup = createProductBarcodeLookup(catalog)
+    for (const code of ['', ' ', 'UNIT-1', ' CARTON-1 ', 'COFFEE-1', 'UNKNOWN', ' SPACE ', 'unit-1']) {
+      expect(lookup(code)).toEqual(findProductBarcodeMatches(catalog, code))
+    }
+    expect(lookup('CARTON-1')).toHaveLength(3)
+    const result = lookup('SPACE')
+    expect(result).toHaveLength(1)
+    result[0].unit = 'carton'
+    expect(lookup('SPACE')[0].unit).toBe('piece')
+    expect(createProductBarcodeLookup([])('SPACE')).toEqual([])
+  })
+
+  it('does not scan product fields again for repeated reads of a large catalog', () => {
+    let reads = 0
+    const catalog = Array.from({ length: 10000 }, (_, i) => ({
+      ...products[0], id: String(i), barcode: undefined, cartonBarcode: undefined,
+      get unitBarcode() { reads++; return 'CODE-' + i },
+    }))
+    const lookup = createProductBarcodeLookup(catalog)
+    expect(reads).toBe(10000)
+    for (let i = 0; i < 100; i++) expect(lookup('CODE-9999')[0].product.id).toBe('9999')
+    expect(lookup('unknown')).toEqual([])
+    expect(reads).toBe(10000)
+  })
 })
