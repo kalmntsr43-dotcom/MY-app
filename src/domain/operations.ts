@@ -861,6 +861,8 @@ export async function createExpense(input: ExpenseInput): Promise<Expense> {
 
 export async function createPayment(input: PaymentInput): Promise<Payment> {
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) throw new Error('مبلغ التسديد يجب أن يكون عدداً موجباً')
+  const channel = input.channel?.trim() || undefined
+  const note = input.note?.trim() || undefined
 
   return db.transaction('rw', [
     db.operations, db.debts, db.customers, db.suppliers,
@@ -879,8 +881,8 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
           existingPayment.amount !== input.amount ||
           (existingOperation.allowNegativeCash ?? false) !== (input.partyType === 'supplier' && input.allowNegativeCash === true) ||
           (input.dateKey !== undefined && existingPayment.dateKey !== input.dateKey) ||
-          (existingPayment.channel ?? '') !== (input.channel ?? '') ||
-          (existingPayment.note ?? '') !== (input.note ?? '')) {
+          (existingPayment.channel ?? '') !== (channel ?? '') ||
+          (existingPayment.note ?? '') !== (note ?? '')) {
         throw new Error('مفتاح التسديد مستخدم لعملية مختلفة')
       }
       return existingPayment
@@ -941,8 +943,8 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
       partyType: input.partyType,
       partyId: input.partyId,
       amount: input.amount,
-      channel: input.channel?.trim() || undefined,
-      note: input.note?.trim() || undefined,
+      channel,
+      note,
       idempotencyKey: input.idempotencyKey,
     }
     await db.payments.put(payment)
