@@ -215,7 +215,7 @@ export function ReportsScreen({ store }: Props) {
             </article>
             <div className="merchant-report-metrics" aria-label="مؤشرات الفترة">
               {dashboardMetrics.map(({ label, value, Icon, tone }) => (
-                <article key={tone} data-metric={tone} className="merchant-report-metric ui-surface">
+                <article key={tone} id={`report-metric-${tone}`} tabIndex={-1} data-metric={tone} className="merchant-report-metric ui-surface">
                   <span className="merchant-metric-icon"><Icon size={19} aria-hidden="true"/></span>
                   <p className="merchant-metric-label">{label}</p>
                   <p className="merchant-metric-value"><bdi>{formatMoney(value)}</bdi></p>
@@ -272,9 +272,9 @@ export function ReportsScreen({ store }: Props) {
             <h2 className="font-bold text-[var(--ds-ink)]">تفاصيل التقارير</h2>
             <div>
               {([
-                { id: 'report-financial-summary', label: 'الملخص المالي', Icon: TrendingUp },
-                { id: 'report-trends', label: 'اتجاه المبيعات', Icon: Banknote },
-                { id: showAdvancedReports ? 'report-cashflow' : 'report-current-position', label: 'حركة النقد', Icon: Wallet },
+                { id: 'report-trends', label: 'اتجاه المبيعات', Icon: TrendingUp },
+                { id: showAdvancedReports ? 'report-suppliers' : 'report-metric-purchase', label: 'المشتريات', Icon: Package },
+                { id: showAdvancedReports ? 'report-cashflow' : 'report-current-position', label: showAdvancedReports ? 'حركة النقد' : 'الوضع النقدي الحالي', Icon: Wallet },
                 { id: 'report-current-position', label: 'العملاء والموردون', Icon: Wallet },
                 ...(showAdvancedReports ? [{ id: 'report-suppliers', label: 'تحليل الموردين', Icon: Package }, { id: 'report-customers', label: 'تحليل العملاء', Icon: Wallet }] : []),
               ]).map(({ id, label, Icon }) => <button key={label} type="button" onClick={() => jumpToReport(id)} className="merchant-report-shortcut ui-button ui-button-secondary"><Icon size={20} aria-hidden="true"/><span>{label}</span><span aria-hidden="true" className="merchant-shortcut-arrow">‹</span></button>)}

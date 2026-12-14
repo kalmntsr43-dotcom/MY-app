@@ -87,3 +87,6 @@
   .merchant-metric-value {font-weight:bold;}
   .merchant-profit-mark {display:none;}
 }
+
+:root[data-motion="off"] .merchant-trend-bar {transition:none;animation:none;}
+@media (prefers-reduced-motion:reduce) { .merchant-trend-bar {transition:none;animation:none;} }
