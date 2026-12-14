@@ -252,7 +252,7 @@ export function PurchasesScreen({ store }: Props) {
       const variant = variants[0]
       const product = products.find(item => item.id === variant.productId && !item.archived)
       if (!product) { setError('المنتج المرتبط بباركود الخيار غير موجود'); return }
-      addProductToDraft(product, defaultPurchaseUnit(product), '1', variant.unitCost, variant.id, variant)
+      addProductToDraft(product, defaultPurchaseUnit(product), '1', variant.unitCost || defaultUnitCost(product, defaultPurchaseUnit(product)), variant.id, variant)
       return
     }
     const match = matches[0]
