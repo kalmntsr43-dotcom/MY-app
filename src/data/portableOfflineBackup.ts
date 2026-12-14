@@ -89,6 +89,7 @@ function preparePortableTables(source: Record<string, unknown[]>): Record<string
   const stores = source.stores.map((raw) => {
     const store = { ...(raw as Record<string, unknown>) }
     delete store.ownerUserId
+    delete store.cacheAccess
     delete store.syncBootstrap
     return { ...store, syncStatus: 'pending_link' }
   })
@@ -116,7 +117,7 @@ function validatePortableTables(tables: Record<string, unknown[]>): string | nul
   for (const raw of tables.stores) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 'بيانات أحد المحلات غير صالحة'
     const store = raw as Record<string, unknown>
-    if (store.syncStatus !== 'pending_link' || store.ownerUserId !== undefined || store.syncBootstrap !== undefined) {
+    if (store.syncStatus !== 'pending_link' || store.ownerUserId !== undefined || store.syncBootstrap !== undefined || store.cacheAccess !== undefined) {
       return 'يجب أن تصل المحلات المنقولة دون مالك حساب أو نقطة مزامنة من الجهاز القديم'
     }
   }
@@ -269,7 +270,7 @@ export async function discardExactImportedPortableStore(value: unknown, storeId:
       }
       return 0
     }
-    if (store.syncStatus !== 'pending_link' || store.ownerUserId !== undefined || store.syncBootstrap !== undefined) {
+    if (store.syncStatus !== 'pending_link' || store.ownerUserId !== undefined || store.syncBootstrap !== undefined || store.cacheAccess !== undefined) {
       throw new Error('هذا ليس محل نقل محلياً غير مربوط؛ لم نحذف أي سجل.')
     }
     if (await db.syncCursors.get(storeId) ||
