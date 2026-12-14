@@ -3,7 +3,7 @@ import { AuthScreen } from "./features/auth/AuthScreen";
 import { StoreMark } from "./components/StoreMark";
 import { TrialIdentityPanel } from "./features/auth/TrialIdentityPanel";
 import { useLocation } from "react-router-dom";
-import { getSupabaseClient } from "./supabaseClient";
+import { getSupabaseClient, updateVerifiedRecoveryPassword } from "./supabaseClient";
 import {
   getAppAccess,
   redeemActivationCode,
@@ -55,6 +55,10 @@ export default function App() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [recoverySaved, setRecoverySaved] = useState(false);
+  const recoveryActor = useRef<string | null>(null);
+  const recoveryGeneration = useRef(0);
+  const recoveryLock = useRef(false);
   const [recoveryError, setRecoveryError] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
   const [sessionUserId, setSessionUserId] = useState<string | null>(null);
@@ -76,16 +80,35 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    let authEventSeen = false;
     let subscription: { unsubscribe: () => void } | undefined;
 
     try {
       const client = getSupabaseClient();
       const authState = client.auth.onAuthStateChange((event, session) => {
         if (active) {
+          authEventSeen = true;
+          const nextUserId = session?.user.id ?? null;
+          const actorChanged = currentUserId.current !== nextUserId;
+          if (actorChanged || event === "SIGNED_OUT" || event === "PASSWORD_RECOVERY") {
+            recoveryGeneration.current += 1;
+            recoveryLock.current = false;
+            recoveryActor.current = event === "PASSWORD_RECOVERY" ? nextUserId : null;
+            setRecovering(recoveryActor.current !== null);
+            setNewPassword("");
+            setConfirmPassword("");
+            setRecoveryError("");
+            setRecoveryBusy(false);
+            setRecoverySaved(false);
+          }
           if (event === "PASSWORD_RECOVERY") {
+            accessGeneration.current += 1;
+            activationLock.current = false;
+            setActivationBusy(false);
+            setAccess(null);
+            setVerifiedUserId(null);
             clearOfflineLease();
             setOfflineLease(null);
-            setRecovering(true);
           }
           if (event === "SIGNED_OUT") {
             clearOfflineLease();
@@ -100,7 +123,7 @@ export default function App() {
             setShowActivation(false);
             setAccess(null);
           }
-          if (currentUserId.current !== (session?.user.id ?? null)) {
+          if (actorChanged) {
             accessGeneration.current+=1;
             activationLock.current=false;
             setActivationCode("");
@@ -121,7 +144,8 @@ export default function App() {
       subscription = authState.data.subscription;
 
       void client.auth.getSession().then(({ data, error }) => {
-        if (!active) return;
+        // A late startup read may not replace a newer auth callback.
+        if (!active || authEventSeen) return;
         if (error) throw error;
         currentUserId.current = data.session?.user.id ?? null;
         setSessionUserId(currentUserId.current);
@@ -129,7 +153,7 @@ export default function App() {
         setAuthenticated(Boolean(data.session));
         setAuthLoading(false);
       }).catch((error: unknown) => {
-        if (!active) return;
+        if (!active || authEventSeen) return;
         setAuthError(getErrorMessage(error));
         setAuthLoading(false);
       });
@@ -312,25 +336,33 @@ export default function App() {
   }
 
   async function completeRecovery() {
-    if (recoveryBusy) return;
+    const actor = recoveryActor.current;
+    const generation = recoveryGeneration.current;
+    const stillCurrent = () => actor !== null && recoveryActor.current === actor &&
+      currentUserId.current === actor && recoveryGeneration.current === generation;
+    if (recoveryBusy || recoveryLock.current || recoverySaved || !actor || !stillCurrent()) return;
     if (newPassword.length < 8 || newPassword !== confirmPassword) {
       setRecoveryError("استخدم 8 أحرف على الأقل وتأكد من تطابق كلمتي المرور.");
       return;
     }
+    recoveryLock.current = true;
     setRecoveryBusy(true);
     setRecoveryError("");
     try {
-      const { error } = await getSupabaseClient().auth.updateUser({ password: newPassword });
-      if (error) throw error;
+      await updateVerifiedRecoveryPassword(actor, newPassword, stillCurrent);
+      if (!stillCurrent()) return;
       setNewPassword("");
       setConfirmPassword("");
-      const { error: signOutError } = await getSupabaseClient().auth.signOut();
-      if (signOutError) throw signOutError;
-      setRecovering(false);
+      // Keep the recovery gate closed until the user explicitly signs out.
+      // A delayed completion must never sign out a newly opened account.
+      setRecoverySaved(true);
     } catch {
-      setRecoveryError("تعذر إكمال الاستعادة أو تسجيل الخروج. حاول مرة أخرى أو اختر تسجيل الخروج.");
+      if (stillCurrent()) setRecoveryError("تعذر تأكيد استعادة كلمة المرور. أعد المحاولة أو سجّل الخروج.");
     } finally {
-      setRecoveryBusy(false);
+      if (stillCurrent()) {
+        recoveryLock.current = false;
+        setRecoveryBusy(false);
+      }
     }
   }
 
@@ -340,11 +372,13 @@ export default function App() {
       <form onSubmit={event => { event.preventDefault(); void completeRecovery(); }} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow">
         <h1 className="text-xl font-bold">تعيين كلمة مرور جديدة</h1>
         <p className="text-sm text-slate-600">بعد حفظ كلمة المرور، سجّل الدخول مجدداً باستخدام كلمة المرور الجديدة.</p>
-        <label className="block">كلمة المرور الجديدة<input type="password" autoComplete="new-password" required minLength={8} value={newPassword} onChange={event => setNewPassword(event.target.value)} className="mt-1 w-full rounded-xl border p-3" /></label>
-        <label className="block">تأكيد كلمة المرور<input type="password" autoComplete="new-password" required minLength={8} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} className="mt-1 w-full rounded-xl border p-3" /></label>
+        {recoverySaved ? <p role="status" className="text-sm">تم حفظ كلمة المرور. سجّل الخروج ثم ادخل بكلمة المرور الجديدة.</p> : <>
+          <label className="block">كلمة المرور الجديدة<input type="password" autoComplete="new-password" required minLength={8} disabled={recoveryBusy} value={newPassword} onChange={event => setNewPassword(event.target.value)} className="mt-1 w-full rounded-xl border p-3" /></label>
+          <label className="block">تأكيد كلمة المرور<input type="password" autoComplete="new-password" required minLength={8} disabled={recoveryBusy} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} className="mt-1 w-full rounded-xl border p-3" /></label>
+          <button type="submit" disabled={recoveryBusy} className="ui-button ui-button-primary w-full">{recoveryBusy ? "جارٍ الحفظ..." : "حفظ كلمة المرور"}</button>
+        </>}
         {recoveryError && <p role="alert" className="text-sm text-red-700">{recoveryError}</p>}
-        <button type="submit" disabled={recoveryBusy} className="ui-button ui-button-primary w-full">{recoveryBusy ? "جارٍ الحفظ..." : "حفظ كلمة المرور"}</button>
-        <button type="button" disabled={recoveryBusy} onClick={signOut} className="ui-button ui-button-secondary w-full">إلغاء وتسجيل الخروج</button>
+        <button type="button" disabled={recoveryBusy} onClick={signOut} className="ui-button ui-button-secondary w-full">{recoverySaved ? "تسجيل الخروج وإعادة الدخول" : "إلغاء وتسجيل الخروج"}</button>
       </form>
     </main>
   );
