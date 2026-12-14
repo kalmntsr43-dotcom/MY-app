@@ -174,3 +174,33 @@ it('FIN03-010 does not export historical profit when cancellation evidence is mi
   expect(trend).toContain(',"غير متاح",')
   expect(csv).not.toContain('"الربح التقديري بعد الأجور"')
 })
+
+it('REP08 exports signed net trend cost after returns, matching the financial summary', () => {
+  const csv = buildReportCsv({
+    ...report,
+    costOfGoods: 480,
+    dailyTrend: report.dailyTrend.map(bucket=>({...bucket,profitAvailable:true})),
+  })
+  expect(csv).toContain('"الملخص","تكلفة البضاعة المباعة","","","480"')
+  expect(csv).toContain('"الاتجاه الزمني","12-10","2026-12-10 — 2026-12-10","2","1250","480","60"')
+  const returnOnly = buildReportCsv({
+    ...report,
+    dailyTrend: report.dailyTrend.map(bucket=>({...bucket,costOfGoods:0,returnedCost:120,profitAvailable:true})),
+  })
+  expect(returnOnly).toContain('"الاتجاه الزمني","12-10","2026-12-10 — 2026-12-10","2","1250","-120","60"')
+})
+
+it('REP08 exports every signed stock movement type for both products and variants', () => {
+  const byType = { opening:10,purchase:5,sale:-3,sale_return:2,purchase_return:-1,damage:-2,count:1,sale_cancel:3,purchase_cancel:-5 }
+  const csv=buildReportCsv({
+    ...report,
+    stockMovementAnalysis:report.stockMovementAnalysis.map(item=>({...item,byType,quantityChange:10})),
+    variantStockMovementAnalysis:report.variantStockMovementAnalysis.map(item=>({...item,byType,quantityChange:10})),
+  })
+  const details='افتتاح: 10؛ شراء: 5؛ بيع: -3؛ مرتجع بيع: 2؛ مرتجع شراء: -1؛ تالف: -2؛ جرد: 1؛ إلغاء بيع: 3؛ إلغاء شراء: -5'
+  for(const section of ['حركة المخزون','حركة خيارات المخزون']){
+    const row=csv.split('\r\n').find(line=>line.startsWith('"'+section+'"'))
+    expect(row).toContain('"10",')
+    expect(row).toContain(details)
+  }
+})
