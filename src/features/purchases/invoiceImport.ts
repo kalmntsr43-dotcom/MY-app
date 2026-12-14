@@ -17,8 +17,9 @@ const aliases: Record<string,keyof ImportRow> = {
   'التشغيلة':'lot','رقم التشغيلة':'lot','batch':'lot','lot':'lot','الصلاحية':'expiry','تاريخ الصلاحية':'expiry','expiry':'expiry',
   'الإنتاج':'made','تاريخ الإنتاج':'made','production':'made','موقع التخزين':'location','location':'location',
 }
+export function invoiceColumn(value:unknown):keyof ImportRow|undefined {return aliases[norm(value).toLowerCase().replace(/[\u200e\u200f\u202a-\u202e]/g,'')]}
 export function invoiceHeader(cells: unknown[]): (keyof ImportRow)[] | null {
-  const keys = cells.map(v => aliases[norm(v).toLowerCase().replace(/[\u200e\u200f\u202a-\u202e]/g,'')])
+  const keys = cells.map(invoiceColumn)
   if (keys.some(k=>!k) || new Set(keys).size!==keys.length || !['name','quantity','unit','cost','total'].every(k=>keys.includes(k as keyof ImportRow))) return null
   return keys
 }

@@ -63,6 +63,21 @@ try {
   await page.getByText('1. Rice · 2 piece · 200 ر.ي',{exact:true}).click()
   assert.equal(await page.getByLabel('مطابقة الصنف',{exact:true}).inputValue(),'stage3-product')
   assert.deepEqual(await snapshot(),beforeImport,'Reading and matching PDF never posts an invoice or alters inventory')
+  // Use the real browser OCR worker with a raster image, not mocked text.
+  // Models are pinned and hosted by the app; no third-party calls are needed.
+  const image=await page.evaluate(async()=>{
+    const canvas=document.createElement('canvas');canvas.width=1500;canvas.height=320
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,1500,320);ctx.fillStyle='#000';ctx.font='bold 36px Arial'
+    const headers=['item','barcode','qty','unit','unit cost','total'],values=['Rice','987654321','2','piece','100','200']
+    const xs=[30,270,540,710,900,1230]
+    headers.forEach((v,i)=>ctx.fillText(v,xs[i],90));ctx.font='36px Arial';values.forEach((v,i)=>ctx.fillText(v,xs[i],190))
+    return canvas.toDataURL('image/png').split(',')[1]
+  })
+  await page.getByLabel('ملف الفاتورة',{exact:true}).setInputFiles({name:'purchase.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')})
+  await page.getByText('1. Rice · 2 piece · 200 ر.ي',{exact:true}).waitFor({timeout:120000})
+  await page.getByText('1. Rice · 2 piece · 200 ر.ي',{exact:true}).click()
+  assert.equal(await page.getByLabel('مطابقة الصنف',{exact:true}).inputValue(),'stage3-product')
+  assert.deepEqual(await snapshot(),beforeImport,'OCR preview must not post a transaction')
   await page.getByRole('button',{name:'استيراد فاتورة',exact:true}).click()
   await page.locator('select').filter({ has: page.locator('option[value="stage3-product"]') }).selectOption('stage3-product')
   await page.getByLabel('الكمية', { exact: true }).fill('2')

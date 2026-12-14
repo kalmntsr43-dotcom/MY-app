@@ -1,4 +1,4 @@
-import { invoiceHeader, parseInvoiceTable, type ImportRow } from './invoiceImport'
+import { invoiceColumn, invoiceHeader, parseInvoiceTable, type ImportRow } from './invoiceImport'
 
 export type InvoiceToken = { x: number; y: number; width: number; height: number; text: string }
 type Column={x:number;end:number;label:string}
@@ -29,6 +29,8 @@ function headerCandidates(row:InvoiceToken[]):Column[]|null{
       const words=row.slice(index,index+length)
       const labels=[orderedText(words),words.map(w=>w.text).join(' ')]
       for(const label of new Set(labels)){
+        const key=invoiceColumn(label)
+        if(!key||columns.some(c=>invoiceColumn(c.label)===key))continue
         const found=search(index+length,[...columns,{x:words[0].x,end:Math.max(...words.map(w=>w.x+w.width)),label}])
         if(found)return found
       }

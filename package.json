@@ -21,7 +21,9 @@
     "react-router-dom": "^7.18.7",
     "read-excel-file": "9.3.26",
     "pdfjs-dist": "6.5.438",
-    "tesseract.js": "6.0.1"
+    "tesseract.js": "6.0.1",
+    "@tesseract.js-data/ara": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

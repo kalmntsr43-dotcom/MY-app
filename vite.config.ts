@@ -3,6 +3,8 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vitest/config'
 import type { Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 // CI-only observation of the actual module graph; never changes the bundle.
 function discoveryBuildAudit(): Plugin {
@@ -20,6 +22,26 @@ function discoveryBuildAudit(): Plugin {
   }
 }
 
+// Serve pinned language models from the same origin on demand. No CDN is
+// contacted by the OCR engine; avoid adding megabytes to first startup.
+function invoiceOcrModels(): Plugin {
+  const model = (language: string) => readFileSync(resolve(process.cwd(), 'node_modules', '@tesseract.js-data', language, '4.0.0_best_int', language + '.traineddata.gz'))
+  return {
+    name: 'invoice-ocr-models',
+    configureServer(server) {
+      server.middlewares.use((req,res,next)=>{
+        const language=/^\/ocr-models\/v1\/(ara|eng)\.traineddata\.gz$/.exec(req.url?.split('?')[0] || '')?.[1]
+        if(!language){next();return}
+        res.setHeader('Content-Type','application/gzip')
+        res.end(model(language))
+      })
+    },
+    generateBundle(){
+      for(const language of ['ara','eng'])this.emitFile({type:'asset',fileName:'ocr-models/v1/'+language+'.traineddata.gz',source:model(language)})
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   // Several tests reset the same named fake IndexedDB database. Run test files
@@ -30,6 +52,7 @@ export default defineConfig({
   plugins: [
     ...(process.env.DESIGN_DISCOVERY_BUILD === '1' ? [discoveryBuildAudit()] : []),
     react(),
+    invoiceOcrModels(),
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
@@ -56,6 +79,14 @@ export default defineConfig({
       workbox: {
         navigateFallback: '/index.html',
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // Only the optional OCR engine is lazy cached. Preserve the regular
+        // application precache and its existing size limit.
+        globIgnores: ['**/tesseract-core-lstm.wasm-*.js'],
+        runtimeCaching: [{
+          urlPattern: /\/assets\/tesseract-core-lstm\.wasm-[^/]+\.js$|\/ocr-models\/v1\/(ara|eng)\.traineddata\.gz$/,
+          handler: 'CacheFirst',
+          options: { cacheName: 'invoice-ocr-v1', expiration: { maxEntries: 5, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [200] } },
+        }],
       },
     }),
   ],

@@ -45,7 +45,7 @@ export function InvoiceImport({products,variants=[],suppliers,pharmacy=false,tod
     <button type="button" disabled={disabled||busy||definitionIndex!==null} className="ui-button ui-button-secondary w-full" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><FileUp size={18}/> استيراد فاتورة</button>
     {open&&<div className="ui-surface mt-2 p-3 space-y-3">
       <p className="text-sm font-bold">قراءة الفاتورة ومراجعتها قبل نقلها إلى مسودة الشراء</p>
-      <p className="text-xs text-[var(--ds-muted)]">PDF أو صورة فاتورة أو Excel أو CSV. القراءة على جهازك؛ قد يلزم اتصال لتنزيل نماذج اللغة أول مرة. راجع النتائج مقابل الأصل. لا يتم حفظ مخزون أو دفع هنا.</p>
+      <p className="text-xs text-[var(--ds-muted)]">PDF أو صورة فاتورة أو Excel أو CSV. القراءة على جهازك؛ قد يلزم اتصال لتحميل نماذج اللغة من التطبيق أول مرة. راجع النتائج مقابل الأصل. لا يتم حفظ مخزون أو دفع هنا.</p>
       <a className="ui-button ui-button-secondary text-xs" download="purchase-invoice.csv" href={'data:text/csv;charset=utf-8,'+encodeURIComponent('\uFEFF'+invoiceColumns.join(',')+'\n')}>تنزيل نموذج الأعمدة</a>
       <label className="block text-sm">ملف الفاتورة<input type="file" accept=".pdf,.csv,.xlsx,.jpg,.jpeg,.png,.webp" className="ui-field mt-1" disabled={busy||disabled||definitionIndex!==null} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void read(f)}}/></label>
       {busy&&<p role="status">جارٍ قراءة الفاتورة أو تجهيز المسودة…</p>}
