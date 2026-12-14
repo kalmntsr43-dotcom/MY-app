@@ -159,3 +159,18 @@ it('exports available payroll expense without fabricating profit-after-payroll w
   expect(csv).not.toContain('"الملخص","الربح التقديري بعد الأجور"')
   expect(csv).toContain('"تنبيه","الربح الكلي"')
 })
+
+it('FIN03-010 does not export historical profit when cancellation evidence is missing', () => {
+  const csv = buildReportCsv({
+    ...report,
+    unresolvedCancellationCount: 1,
+    profitAvailable: false,
+    profitAfterPayroll: null,
+    dailyTrend: report.dailyTrend.map(bucket=>({...bucket,profitAvailable:true})),
+  })
+  expect(csv).toContain('"صافي الربح التقديري قبل الأجور","","","غير متاح لتعذر مطابقة تواريخ الإلغاءات"')
+  expect(csv).toContain('تعذر تحديد تاريخ العكس؛ التقرير يحتاج إلى مراجعة')
+  const trend=csv.split('\r\n').find(line=>line.startsWith('"الاتجاه الزمني"'))
+  expect(trend).toContain(',"غير متاح",')
+  expect(csv).not.toContain('"الربح التقديري بعد الأجور"')
+})
