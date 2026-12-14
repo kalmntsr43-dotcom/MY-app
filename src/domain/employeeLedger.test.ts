@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../data/db'
 import type { EmployeeLedgerEntry } from './types'
-import { calculateEmployeeWage, calculatePeriodPayrollExpense, closePayTerm, createPayTerm, postEmployeeMovement, recordWork, reverseEmployeeMovement } from './employeeLedger'
+import { approveWork, calculateEmployeeWage, calculatePeriodPayrollExpense, closePayTerm, createPayTerm, getEmployeeBalance, postEmployeeMovement, recordWork, reverseEmployeeMovement, summarizeEmployeeLedger } from './employeeLedger'
 
 const timestamp = '2026-12-10T00:00:00.000Z'
 
@@ -247,4 +247,91 @@ it('blocks employee cash postings into a previously closed ledger prefix', async
   expect(await db.employeeLedgerEntries.count()).toBe(1)
   expect(await db.cashMovements.count()).toBe(0)
   expect((await db.cashAccounts.get('cash-1'))?.balance).toBe(5000)
+})
+
+describe('FIN03 payroll posting and arithmetic integrity', () => {
+  const scope = {storeId:'store-1',employeeId:'employee-1'}
+  const bonus = {...scope,movementType:'bonus_accrual' as const,amountYer:1000,dateKey:'2026-12-10',description:'bonus'}
+  const termInput = {...scope,frequency:'weekly' as const,amountYer:1,workUnit:'day' as const,standardUnitsPerPeriod:3,effectiveFrom:'2026-12-01'}
+  const close = (dateKey:string) => db.dayCloses.put({id:'fin03-close',storeId:scope.storeId,dateKey,createdAt:timestamp,updatedAt:timestamp,expectedCash:5000,actualCash:5000,difference:0,idempotencyKey:'fin03-close'})
+  const row = (id:string,amountYer:number,extra:Partial<EmployeeLedgerEntry>={}):EmployeeLedgerEntry => ({...scope,id,movementType:'bonus_accrual',amountYer,payableDelta:amountYer,advanceBalanceDelta:0,dateKey:'2026-12-10',description:'fixture',idempotencyKey:id,createdAt:timestamp,updatedAt:timestamp,...extra})
+
+  it('rejects a zero-rounded accrual without inventing a minimum wage, but approves a valid rounded wage',async()=>{
+    const term=await createPayTerm(termInput)
+    const work=await recordWork({...scope,payTermId:term.id,workDate:'2026-12-10',workUnit:'day',quantity:1})
+    await expect(approveWork(scope.storeId,work.id)).rejects.toThrow('نتيجة احتساب الأجر غير صالحة')
+    expect((await db.employeeWorkEntries.get(work.id))?.status).toBe('draft')
+    expect(await db.employeeLedgerEntries.count()).toBe(0)
+    const valid=await recordWork({...scope,payTermId:term.id,workDate:'2026-12-10',workUnit:'day',quantity:2})
+    expect((await approveWork(scope.storeId,valid.id)).amountYer).toBe(1)
+  })
+
+  it('rejects new non-cash payroll postings and draft approval into a closed ledger prefix while preserving completed replay',async()=>{
+    const original=await postEmployeeMovement({...bonus,idempotencyKey:'fin03-bonus-original'})
+    const term=await createPayTerm({...termInput,amountYer:3000})
+    const work=await recordWork({...scope,payTermId:term.id,workDate:'2026-12-09',workUnit:'day',quantity:1})
+    await close('2026-12-10')
+    await expect(postEmployeeMovement({...bonus,idempotencyKey:'fin03-bonus-new'})).rejects.toThrow('تم إقفال هذا اليوم')
+    await expect(postEmployeeMovement({...bonus,movementType:'deduction',amountYer:100,idempotencyKey:'fin03-deduction-new'})).rejects.toThrow('تم إقفال هذا اليوم')
+    await expect(approveWork(scope.storeId,work.id)).rejects.toThrow('تم إقفال هذا اليوم')
+    expect((await db.employeeWorkEntries.get(work.id))?.status).toBe('draft')
+    expect((await postEmployeeMovement({...bonus,idempotencyKey:'fin03-bonus-original'})).id).toBe(original.id)
+    expect(await db.employeeLedgerEntries.count()).toBe(1)
+    expect((await getEmployeeBalance(scope.storeId,scope.employeeId)).payable).toBe(1000)
+    expect((await db.cashAccounts.get('cash-1'))?.balance).toBe(5000)
+    expect(await db.cashMovements.count()).toBe(0)
+  })
+
+  it('posts correction on the Aden calendar and preserves the original closed-period amount',async()=>{
+    const original=await postEmployeeMovement(bonus)
+    await close('2026-12-10')
+    vi.setSystemTime(new Date('2026-12-14T21:30:00Z'))
+    try {
+      const reversal=await reverseEmployeeMovement(scope.storeId,scope.employeeId,original.id,'FIN03 correction')
+      expect(reversal.dateKey).toBe('2026-12-15')
+      const rows=await db.employeeLedgerEntries.toArray()
+      expect(calculatePeriodPayrollExpense(rows,scope.storeId,'2026-12-10','2026-12-10')).toBe(1000)
+      expect(calculatePeriodPayrollExpense(rows,scope.storeId,'2026-12-15','2026-12-15')).toBe(-1000)
+    } finally { vi.useRealTimers() }
+  })
+
+  it('rejects a non-cash reversal on an already closed posting day without changing its original',async()=>{
+    const original=await postEmployeeMovement(bonus)
+    await close('2026-12-15')
+    vi.setSystemTime(new Date('2026-12-14T21:30:00Z'))
+    try {
+      await expect(reverseEmployeeMovement(scope.storeId,scope.employeeId,original.id,'FIN03 correction')).rejects.toThrow('تم إقفال هذا اليوم')
+      expect(await db.employeeLedgerEntries.toArray()).toEqual([original])
+    } finally { vi.useRealTimers() }
+  })
+
+  it('uses exact signed totals even when an intermediate sum exceeds the safe range',()=>{
+    const max=Number.MAX_SAFE_INTEGER
+    const a=row('max',max),b=row('small',2)
+    const reverse=row('reverse',2,{movementType:'reversal',payableDelta:-2,reversalOfId:b.id})
+    expect(summarizeEmployeeLedger([a,b,reverse])).toMatchObject({earned:max,payable:max})
+    expect(summarizeEmployeeLedger([reverse,b,a])).toMatchObject({earned:max,payable:max})
+    expect(()=>summarizeEmployeeLedger([a,b])).toThrow('الحد الحسابي الآمن')
+    expect(()=>summarizeEmployeeLedger([b,b])).toThrow('مكررة')
+  })
+
+  it('rejects an unsafe projected employee ledger without persisting the attempted movement',async()=>{
+    await postEmployeeMovement({...bonus,amountYer:Number.MAX_SAFE_INTEGER,idempotencyKey:'fin03-max'})
+    await expect(postEmployeeMovement({...bonus,amountYer:2,idempotencyKey:'fin03-overflow'})).rejects.toThrow('الحد الحسابي الآمن')
+    expect(await db.employeeLedgerEntries.count()).toBe(1)
+    expect((await getEmployeeBalance(scope.storeId,scope.employeeId)).payable).toBe(Number.MAX_SAFE_INTEGER)
+    expect(await db.cashMovements.count()).toBe(0)
+  })
+
+  it('rejects impossible or out-of-domain payroll calendar dates before any write',async()=>{
+    for(const invalid of ['2026-02-30','2026-13-01','0000-01-01']){
+      await expect(createPayTerm({...termInput,effectiveFrom:invalid})).rejects.toThrow('حدد تاريخ بدء سريان الاتفاق')
+      await expect(postEmployeeMovement({...bonus,dateKey:invalid})).rejects.toThrow('تاريخ حركة الموظف غير صالح')
+    }
+    const term=await createPayTerm(termInput)
+    await expect(recordWork({...scope,payTermId:term.id,workDate:'2026-02-30',workUnit:'day',quantity:1})).rejects.toThrow('أدخل تاريخاً وكمية عمل صحيحة')
+    expect(await db.employeePayTerms.count()).toBe(1)
+    expect(await db.employeeWorkEntries.count()).toBe(0)
+    expect(await db.employeeLedgerEntries.count()).toBe(0)
+  })
 })
