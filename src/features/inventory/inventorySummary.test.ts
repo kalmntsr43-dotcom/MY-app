@@ -71,3 +71,17 @@ it('classifies active positive shortages and empty stock separately, including v
   const mixed=buildInventorySummary([{...product,quantity:5}], [variant({id:'v1',quantity:5}),variant({id:'v2',quantity:0})])
   expect(mixed.byProductId.get('p1')).toMatchObject({isLowStock:true,isOutOfStock:false})
 })
+
+it('INV04-007 treats a physical option as available despite offsetting deficit in another option',()=>{
+  const summary=buildInventorySummary([{...product,quantity:-2,stockValue:300}],[
+    variant({id:'available',quantity:3,stockValue:300}),
+    variant({id:'deficit',quantity:-5,stockValue:0}),
+    variant({id:'archived',quantity:10,stockValue:1000,archived:true}),
+  ])
+  expect(summary).toMatchObject({totalStockValue:300,lowStockProductCount:1,outOfStockProductCount:0,attentionProductCount:1})
+  expect(summary.byProductId.get('p1')).toMatchObject({quantity:-2,stockValue:300,variantCount:2,isLowStock:true,isOutOfStock:false})
+  const empty=buildInventorySummary([{...product,quantity:0}],[
+    variant({id:'empty',quantity:0}),variant({id:'archived',quantity:10,archived:true}),
+  ])
+  expect(empty).toMatchObject({lowStockProductCount:0,outOfStockProductCount:1,attentionProductCount:1})
+})
