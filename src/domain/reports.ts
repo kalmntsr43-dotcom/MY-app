@@ -28,8 +28,8 @@ export function getReportRange(period: ReportPeriod, date = new Date(), custom?:
     return custom
   }
   const end = adenDateKey(date)
-  const parts = end.split('-').map(Number)
-  const current = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]))
+  if (!isValidReportDateKey(end)) throw new Error('فترة التقرير غير صالحة؛ تحقق من التاريخ')
+  const current = new Date(end + 'T00:00:00.000Z')
   if (period === 'today') return { start: end, end }
   if (period === 'week') {
     current.setUTCDate(current.getUTCDate() - 6)
@@ -38,18 +38,15 @@ export function getReportRange(period: ReportPeriod, date = new Date(), custom?:
   } else {
     current.setUTCMonth(0, 1)
   }
-  const start = `${current.getUTCFullYear()}-${String(current.getUTCMonth() + 1).padStart(2, '0')}-${String(current.getUTCDate()).padStart(2, '0')}`
+  const start = current.toISOString().slice(0, 10)
+  if (!isValidReportDateKey(start)) throw new Error('فترة التقرير غير صالحة؛ تحقق من تاريخ البداية')
   return { start, end }
 }
 
 export function getPreviousReportRange(range: ReportRange): ReportRange {
   const parseDate = (value: string) => {
-    if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value)) throw new Error('فترة التقرير غير صالحة للمقارنة')
-    const date = new Date(value + 'T00:00:00.000Z')
-    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
-      throw new Error('فترة التقرير غير صالحة للمقارنة')
-    }
-    return date
+    if (!isValidReportDateKey(value)) throw new Error('فترة التقرير غير صالحة للمقارنة')
+    return new Date(value + 'T00:00:00.000Z')
   }
   const start = parseDate(range.start)
   const end = parseDate(range.end)
@@ -58,7 +55,9 @@ export function getPreviousReportRange(range: ReportRange): ReportRange {
   const previousEnd = new Date(start.getTime() - 86400000)
   const previousStart = new Date(previousEnd.getTime() - duration)
   const key = (date: Date) => date.toISOString().slice(0, 10)
-  return { start: key(previousStart), end: key(previousEnd) }
+  const previous = { start: key(previousStart), end: key(previousEnd) }
+  if (!isValidReportDateKey(previous.start) || !isValidReportDateKey(previous.end)) throw new Error('فترة التقرير غير صالحة للمقارنة')
+  return previous
 }
 
 export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, date = new Date(), custom?: ReportRange, payrollLedger?: EmployeeLedgerEntry[] | 'local' | {linked: EmployeeLedgerEntry[]}) {
@@ -668,10 +667,12 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     }
   } else {
     const first = new Date(rangeStartMs)
-    const cursor = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 1))
+    const cursor = new Date(first)
+    cursor.setUTCDate(1)
     while (cursor.getTime() <= rangeEndMs) {
       const monthStart = cursor.getTime()
-      const nextMonth = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 1))
+      const nextMonth = new Date(cursor)
+      nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1)
       const start = dateKeyFor(new Date(Math.max(monthStart, rangeStartMs)))
       const end = dateKeyFor(new Date(Math.min(nextMonth.getTime() - 86400000, rangeEndMs)))
       const key = start.slice(0, 7)
