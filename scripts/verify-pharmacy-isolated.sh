@@ -21,7 +21,10 @@ docker run --rm -d --name "$container" --network none -v "$PGHOST:/var/run/postg
   -e POSTGRES_DB="$PGDATABASE" -e POSTGRES_PASSWORD="$(openssl rand -hex 24)" postgres:17 \
   -c listen_addresses='' >/dev/null
 cleanup() {
-  if [[ -n "${server:-}" ]]; then kill "$server" 2>/dev/null || true; fi
+  if [[ -n "${server:-}" ]]; then
+    kill "$server" 2>/dev/null || true
+    wait "$server" 2>/dev/null || true
+  fi
   docker stop "$container" >/dev/null
 }
 trap cleanup EXIT
@@ -46,7 +49,8 @@ bash scripts/test-pharmacy-concurrency.sh
 npm install --prefix "$RUNNER_TEMP/perf10-driver" --no-save --package-lock=false pg@8.16.3
 export PHARMACY_PG="$RUNNER_TEMP/perf10-driver/node_modules/pg/lib/index.js"
 export VITE_SUPABASE_URL=http://127.0.0.1:55439 VITE_SUPABASE_ANON_KEY=local-pharmacy-only
-npm run dev -- --host 127.0.0.1 --port 4174 --strictPort > "$RUNNER_TEMP/pharmacy-vite.log" 2>&1 &
+# Track Vite itself so the following browser job can acquire the project lock.
+node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 4174 --strictPort > "$RUNNER_TEMP/pharmacy-vite.log" 2>&1 &
 server=$!
 curl --retry 30 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4174/tests/browser/pharmacy.html >/dev/null
 node tests/browser/pharmacy-postgres.mjs

@@ -127,6 +127,7 @@ async function catalogWorkload(browser, size) {
     await page.locator('.quick-sale-product-card .quick-sale-add-product').click()
     await page.waitForFunction(name=>document.body.innerText.split(name).length>=3,target)
     console.log('PERF10-CATALOG '+JSON.stringify(samples))
+    const initialListeners=await listenerCounts(page)
     const favorite=page.locator('.quick-sale-product-card .sale-favorite')
     await favorite.click()
     assert.equal(await favorite.getAttribute('aria-pressed'),'true')
@@ -225,6 +226,10 @@ async function catalogWorkload(browser, size) {
     await page.waitForFunction(()=>document.querySelector('.quick-sale-line input[type=number]')?.value==='2')
     assert.equal(await line.count(),1)
     console.log('PERF10-SCANNER PASS '+JSON.stringify({size,readyMs}))
+    const returnedListeners=await listenerCounts(page)
+    assert.deepEqual(returnedListeners,initialListeners,'A round trip through products and inventory must release scoped listeners')
+    assert.ok(returnedListeners.keydown>=1)
+    console.log('PERF10-LISTENERS PASS '+JSON.stringify({size,...returnedListeners}))
     await movementReport(page,size)
   } finally { await page.close() }
 }
@@ -275,4 +280,16 @@ async function movementReport(page,size) {
   assert.ok(records.some(line=>line.includes('"PERF10-'+(size-1)+'"')))
   assert.ok(!csv.includes('NOT-VISIBLE-FOREIGN'))
   console.log('PERF10-REPORT PASS '+JSON.stringify({size,loadMs,visibleRows:50,csvRows:records.length}))
+}
+
+// Observe native listeners in the isolated Chromium process without replacing
+// EventTarget or changing the dispatch path used by the scanner.
+async function listenerCounts(page) {
+  const session=await page.context().newCDPSession(page)
+  try {
+    const {result}=await session.send('Runtime.evaluate',{expression:'window'})
+    const {listeners}=await session.send('DOMDebugger.getEventListeners',{objectId:result.objectId,depth:1})
+    return Object.fromEntries(['keydown','beforeprint','afterprint','online','offline'].map(type=>
+      [type,listeners.filter(listener=>listener.type===type).length]))
+  } finally {await session.detach()}
 }
