@@ -142,3 +142,65 @@ it('freezes the historical cash prefix, but permits a new later-date transaction
   expect((await db.cashAccounts.where('storeId').equals('prefix').first())?.balance).toBe(90)
   expect((await db.dayCloses.where('storeId').equals('prefix').first())?.expectedCash).toBe(100)
 })
+
+describe('FIN03-006 exact cash reconciliation', () => {
+  const timestamp = '2026-12-10T00:00:00.000Z'
+  const storeId = 'fin03-cash'
+  const dateKey = '2026-12-10'
+  const base = {storeId,createdAt:timestamp,updatedAt:timestamp}
+  async function seed(balance:number) {
+    await db.stores.put({...base,id:storeId,name:'FIN03',activity:'grocery',role:'owner',preventNegativeStock:true})
+    await db.cashAccounts.put({...base,id:'fin03-cash-account',balance,openingBalance:0,openedDateKey:dateKey})
+  }
+  it('matches exact cloud SUM even when primary-key ordering would overflow an intermediate total', async () => {
+    const max = Number.MAX_SAFE_INTEGER
+    await seed(max)
+    // Chronological order: max deposited, two withdrawn, two deposited.
+    // IndexedDB primary-key order reads both inflows first.
+    await db.cashMovements.bulkPut([
+      {...base,id:'a',dateKey,type:'opening',amount:max,direction:'in',referenceId:'fin03-cash-account',description:'opening'},
+      {...base,id:'c',dateKey,type:'withdrawal',amount:2,direction:'out',referenceId:'fin03-cash-account',description:'withdrawal'},
+      {...base,id:'b',dateKey,type:'sale',amount:2,direction:'in',referenceId:'fin03-sale',description:'sale'},
+    ])
+    const close = await closeDay(storeId,max,'exact',dateKey,'fin03-close-exact')
+    expect(close.expectedCash).toBe(max)
+    expect(close.difference).toBe(0)
+    expect((await db.cashAccounts.get('fin03-cash-account'))?.balance).toBe(max)
+  })
+  it('refuses duplicate local cash accounts without creating a close or outbox event',async()=>{
+    await seed(0)
+    await db.cashAccounts.put({...base,id:'fin03-duplicate',balance:0,openingBalance:0,openedDateKey:dateKey})
+    await expect(closeDay(storeId,0,undefined,dateKey,'fin03-close-duplicate')).rejects.toThrow('حسابات صندوق مكررة')
+    expect(await db.dayCloses.count()).toBe(0)
+    expect(await db.syncOutbox.count()).toBe(0)
+    expect(await db.cashAccounts.count()).toBe(2)
+  })
+  it('rejects a changed historical note even with a fresh request key',async()=>{
+    await seed(0)
+    const original=await closeDay(storeId,0,'original',dateKey,'fin03-close-first')
+    await expect(closeDay(storeId,0,'changed',dateKey,'fin03-close-other')).rejects.toThrow('ملاحظة مختلفة')
+    expect((await closeDay(storeId,0,'original',dateKey,'fin03-close-retry')).id).toBe(original.id)
+    expect(await db.dayCloses.toArray()).toEqual([original])
+    expect(await db.syncOutbox.count()).toBe(1)
+  })
+  it('refuses a corrupt movement date rather than misclassifying the historical balance',async()=>{
+    await seed(1)
+    await db.cashMovements.put({...base,id:'invalid-date',dateKey:'2026-02-30',type:'opening',amount:1,direction:'in',referenceId:'fin03-cash-account',description:'invalid date'})
+    await expect(closeDay(storeId,1,undefined,dateKey,'fin03-invalid-movement')).rejects.toThrow('تاريخ الإقفال غير صالح')
+    expect(await db.dayCloses.count()).toBe(0)
+    expect(await db.syncOutbox.count()).toBe(0)
+    expect((await db.cashAccounts.get('fin03-cash-account'))?.balance).toBe(1)
+  })
+  it('rejects a genuinely unsafe final signed total or zero year',async()=>{
+    const max=Number.MAX_SAFE_INTEGER
+    await seed(max)
+    await db.cashMovements.bulkPut([
+      {...base,id:'a',dateKey,type:'opening',amount:max,direction:'in',referenceId:'fin03-cash-account',description:'opening'},
+      {...base,id:'b',dateKey,type:'sale',amount:2,direction:'in',referenceId:'fin03-sale',description:'sale'},
+    ])
+    await expect(closeDay(storeId,max,undefined,dateKey,'fin03-close-overflow')).rejects.toThrow('الحد الحسابي الآمن')
+    await expect(closeDay(storeId,0,undefined,'0000-01-01','fin03-close-year-zero')).rejects.toThrow('تاريخ الإقفال غير صالح')
+    expect(await db.dayCloses.count()).toBe(0)
+    expect(await db.syncOutbox.count()).toBe(0)
+  })
+})
