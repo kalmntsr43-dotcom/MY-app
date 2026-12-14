@@ -1068,6 +1068,34 @@ export interface DamageInput {
   dateKey?: string
 }
 
+// Resolve replay lines against the original invoice. Product-only legacy
+// references are safe only when that product appears once in the invoice.
+function sameReturnReplayLines(
+  source: readonly { productId: string; lineId?: string }[],
+  requested: readonly { productId: string; sourceLineId?: string; quantity: number }[],
+  stored: readonly { productId: string; sourceLineId?: string; quantity: number }[],
+): boolean {
+  const group = (lines: typeof requested) => {
+    const totals = new Map<number, number>()
+    for (const line of lines) {
+      if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) return undefined
+      const indexes = source.flatMap((item, index) =>
+        item.productId === line.productId && (!line.sourceLineId || item.lineId === line.sourceLineId) ? [index] : [])
+      if (indexes.length !== 1) return undefined
+      const index = indexes[0]
+      const total = (totals.get(index) ?? 0) + line.quantity
+      if (!Number.isSafeInteger(total)) return undefined
+      totals.set(index, total)
+    }
+    return totals
+  }
+  const requestedTotals = group(requested)
+  const storedTotals = group(stored)
+  return Boolean(requestedTotals && storedTotals &&
+    requestedTotals.size === storedTotals.size &&
+    [...requestedTotals].every(([index, quantity]) => storedTotals.get(index) === quantity))
+}
+
 export async function createSaleReturn(input: SaleReturnInput): Promise<SaleReturn> {
   const operationDate = input.dateKey ?? adenDateKey()
   if (input.refundMode !== 'cash' && input.refundMode !== 'credit') {
@@ -1081,21 +1109,12 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
     if (existing) {
       const restored = await db.saleReturns.get(existing.referenceId)
       if (existing.operation !== 'sale_return' || !restored) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة مرتجع البيع')
-      const hasSourceLineIds = input.lines.every((line) => Boolean(line.saleLineId)) && restored.lines.some((line) => Boolean(line.saleLineId))
-      const requested = new Map<string, number>()
-      for (const line of input.lines) {
-        if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0 || !restored.lines.some((storedLine) => storedLine.productId === line.productId && (!line.saleLineId || storedLine.saleLineId === line.saleLineId))) {
-          throw new Error('مفتاح مرتجع البيع مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
-        }
-        const key = hasSourceLineIds ? (line.saleLineId ?? ('product:' + line.productId)) : line.productId
-        requested.set(key, (requested.get(key) ?? 0) + line.quantity)
-      }
-      const stored = new Map<string, number>()
-      for (const line of restored.lines) {
-        const key = hasSourceLineIds ? (line.saleLineId ?? ('product:' + line.productId)) : line.productId
-        stored.set(key, (stored.get(key) ?? 0) + line.quantity)
-      }
-      const sameLines = requested.size === stored.size && [...requested].every(([id, quantity]) => stored.get(id) === quantity)
+      const source = await db.sales.get(restored.saleId)
+      const sameLines = Boolean(source && source.storeId === input.storeId && sameReturnReplayLines(
+        source.lines,
+        input.lines.map(line => ({ ...line, sourceLineId: line.saleLineId })),
+        restored.lines.map(line => ({ ...line, sourceLineId: line.saleLineId })),
+      ))
       if (restored.saleId !== input.saleId || restored.refundMode !== input.refundMode || !sameLines ||
           (input.dateKey !== undefined && restored.dateKey !== input.dateKey)) {
         throw new Error('مفتاح مرتجع البيع مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
@@ -1364,21 +1383,12 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
     if (existing) {
       const restored = await db.purchaseReturns.get(existing.referenceId)
       if (existing.operation !== 'purchase_return' || !restored) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة مرتجع الشراء')
-      const hasSourceLineIds = input.lines.every((line) => Boolean(line.purchaseLineId)) && restored.lines.some((line) => Boolean(line.purchaseLineId))
-      const requested = new Map<string, number>()
-      for (const line of input.lines) {
-        if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0 || !restored.lines.some((storedLine) => storedLine.productId === line.productId && (!line.purchaseLineId || storedLine.purchaseLineId === line.purchaseLineId))) {
-          throw new Error('مفتاح مرتجع الشراء مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
-        }
-        const key = hasSourceLineIds ? (line.purchaseLineId ?? ('product:' + line.productId)) : line.productId
-        requested.set(key, (requested.get(key) ?? 0) + line.quantity)
-      }
-      const stored = new Map<string, number>()
-      for (const line of restored.lines) {
-        const key = hasSourceLineIds ? (line.purchaseLineId ?? ('product:' + line.productId)) : line.productId
-        stored.set(key, (stored.get(key) ?? 0) + line.quantity)
-      }
-      const sameLines = requested.size === stored.size && [...requested].every(([id, quantity]) => stored.get(id) === quantity)
+      const source = await db.purchases.get(restored.purchaseId)
+      const sameLines = Boolean(source && source.storeId === input.storeId && sameReturnReplayLines(
+        source.lines,
+        input.lines.map(line => ({ ...line, sourceLineId: line.purchaseLineId })),
+        restored.lines.map(line => ({ ...line, sourceLineId: line.purchaseLineId })),
+      ))
       if (restored.purchaseId !== input.purchaseId || !sameLines ||
           (input.dateKey !== undefined && restored.dateKey !== input.dateKey)) {
         throw new Error('مفتاح مرتجع الشراء مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
