@@ -522,6 +522,14 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
 
   return (
     <div dir="rtl" data-layout-mode={layoutMode} className="workspace-shell min-h-screen bg-ds-canvas text-ds-ink dark:bg-ds-canvas dark:text-slate-100">
+      <a href="#workspace-content" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[70] ui-button ui-button-primary"
+        onClick={event => {
+          const target = document.getElementById('workspace-content')
+          if (!target) return
+          event.preventDefault()
+          target.focus({ preventScroll: true })
+          target.scrollIntoView({ block: 'start', behavior: 'instant' })
+        }}>انتقل إلى محتوى الصفحة</a>
       <DatabaseLifecycleNoticeBanner />
       <header ref={headerRef} className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-ds-surface/95">
         <div className="workspace-header-row mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
@@ -640,7 +648,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
           </div>
         </aside>
 
-        <main id="workspace-content" className="min-w-0 flex-1 pb-24 lg:pb-8">
+        <main id="workspace-content" tabIndex={-1} className="min-w-0 flex-1 pb-24 lg:pb-8">
           <Suspense fallback={<LoadingWorkspace showDatabaseNotice={false} />}>
             {!canOpenWorkspaceRoute(store.role,location.pathname) ? <Navigate to={store.role==='cashier'&&store.activity!=='restaurant'?'/pos':'/'} replace /> :
               store.activity === 'pharmacy' && pharmacyPaths.has(location.pathname) && !(store.role === 'cashier' && location.pathname === '/') ?
