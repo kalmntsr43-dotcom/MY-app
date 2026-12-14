@@ -64,10 +64,17 @@ describe('اعتمادية تحميل شاشة المشتريات', () => {
 describe('purchase settlement interface', () => {
   it('uses the validated preview and blocks invalid or unavailable saves', () => {
     expect(source).toContain('previewPurchaseDraft(draftLines, cashPaid, Boolean(supplierId))')
-    expect(source).toContain('disabled={purchaseBusy || loading || Boolean(loadError) || !recoveryReady || !preview.ready}')
+    expect(source).toContain('disabled={purchaseBusy || loading || Boolean(loadError) || !recoveryReady || !preview.ready || Boolean(importReference && (supplierId!==importSupplier||preview.total!==importTotal))}')
     expect(source).toContain('if (!preview.ready)')
     expect(source).toContain('preview.settlement ? formatMoney(preview.settlement.cashPaid)')
     expect(source).toContain('preview.settlement ? formatMoney(preview.settlement.creditPaid)')
     expect(source).not.toContain('formatMoney(enteredCash ?? 0)')
   })
+})
+
+it('preserves the reviewed import identity and total through save and recovery',()=>{
+  expect(source).toContain("if(importReference && (supplierId!==importSupplier||preview.total!==importTotal))")
+  expect(source).toContain("setImportTotal(command.importReference ? command.importTotal")
+  expect(source).toContain("if(actionLock.current||importReference)return")
+  expect(source).toContain("purchaseInvoiceKey:invoiceKey")
 })

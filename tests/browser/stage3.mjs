@@ -197,6 +197,44 @@ try {
   }
   await context.close()
 
+  // A second isolated store proves the reviewed import posts exactly once,
+  // independently of the existing manual purchase and finance journey.
+  const importedContext=await browser.newContext({viewport:{width:390,height:844}})
+  const importedPage=await importedContext.newPage()
+  try{
+    importedPage.setDefaultTimeout(30000)
+    await importedPage.goto('http://127.0.0.1:4173/tests/browser/')
+    await importedPage.waitForFunction(()=>typeof window.stage3Snapshot==='function')
+    await importedPage.getByRole('link',{name:'اختبار الشراء',exact:true}).click()
+    const snap=()=>importedPage.evaluate(()=>window.stage3Snapshot())
+    const initial=await snap()
+    async function importReview(){
+      await importedPage.getByRole('button',{name:'استيراد فاتورة',exact:true}).click()
+      await importedPage.getByLabel('ملف الفاتورة',{exact:true}).setInputFiles({name:'purchase.pdf',mimeType:'application/pdf',buffer:purchasePdfFixture()})
+      await importedPage.getByText('1. Rice · 2 piece · 200 ر.ي',{exact:true}).waitFor()
+      await importedPage.getByLabel('مورد الفاتورة المستوردة',{exact:true}).selectOption('stage4-supplier')
+      await importedPage.getByLabel('رقم الفاتورة المستوردة',{exact:true}).fill('IMP-001')
+      await importedPage.getByLabel('إجمالي الفاتورة المستوردة',{exact:true}).fill('200')
+      await importedPage.getByLabel('المدفوع نقداً للفاتورة المستوردة',{exact:true}).fill('200')
+      await importedPage.getByLabel('راجعت كل البنود والوحدات والأسعار مقابل الأصل').check()
+      await importedPage.getByRole('button',{name:'نقل إلى مسودة الشراء',exact:true}).click()
+    }
+    await importReview()
+    await importedPage.getByText('مرجع فاتورة المورد:',{exact:false}).waitFor()
+    assert.deepEqual(await snap(),initial,'Review/transfer is not a purchase')
+    await importedPage.getByRole('button',{name:'حفظ فاتورة الشراء وتحديث المخزون',exact:true}).click()
+    await importedPage.getByText('تم حفظ فاتورة الشراء بقيمة',{exact:false}).waitFor()
+    const posted=await snap()
+    assert.equal(posted.purchases.length,initial.purchases.length+1)
+    assert.equal(posted.product.quantity,initial.product.quantity+2)
+    assert.equal(posted.cash.balance,initial.cash.balance-200)
+    assert.equal(posted.purchases.at(-1).supplierId,'stage4-supplier')
+    await importReview()
+    await importedPage.getByText('رقم فاتورة المورد مسجل بالفعل؛ راجع سجل الشراء',{exact:true}).waitFor()
+    assert.deepEqual(await snap(),posted,'Repeated supplier reference must not update the ledger')
+    console.log('Imported invoice review, commit, inventory and cash reconciliation, and duplicate reference guard passed.')
+  }finally{await importedContext.close()}
+
   // Separate storage from the existing accounting acceptance journey.
   const clarity = await browser.newContext({viewport:{width:390,height:844}})
   const view = await clarity.newPage()

@@ -50,8 +50,8 @@ export function InvoiceImport({products,variants=[],suppliers,pharmacy=false,tod
       <label className="block text-sm">ملف الفاتورة<input type="file" accept=".pdf,.csv,.xlsx,.jpg,.jpeg,.png,.webp" className="ui-field mt-1" disabled={busy||disabled||definitionIndex!==null} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void read(f)}}/></label>
       {busy&&<p role="status">جارٍ قراءة الفاتورة أو تجهيز المسودة…</p>}
       {rows.length>0&&<>
-        <label className="block text-sm">المورد<select className="ui-field mt-1" value={supplier} disabled={busy||disabled} onChange={e=>{setSupplier(e.target.value);setReviewed(false)}}><option value="">اختر المورد المسجل</option>{suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-        <label className="block text-sm">رقم فاتورة المورد<input className="ui-field mt-1" value={reference} maxLength={100} disabled={busy||disabled} onChange={e=>{setReference(e.target.value);setReviewed(false)}}/></label>
+        <label className="block text-sm">المورد<select aria-label="مورد الفاتورة المستوردة" className="ui-field mt-1" value={supplier} disabled={busy||disabled} onChange={e=>{setSupplier(e.target.value);setReviewed(false)}}><option value="">اختر المورد المسجل</option>{suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <label className="block text-sm">رقم فاتورة المورد<input aria-label="رقم الفاتورة المستوردة" className="ui-field mt-1" value={reference} maxLength={100} disabled={busy||disabled} onChange={e=>{setReference(e.target.value);setReviewed(false)}}/></label>
         {rows.map((r,i)=><details key={i} className="border border-[var(--ds-line)] rounded-xl p-3" open={checks[i].value?undefined:true}>
           <summary className="cursor-pointer font-bold">{i+1}. {r.name||r.barcode} · {r.quantity} {r.unit} · {r.total} ر.ي</summary>
           <p className="text-xs mt-2">{r.barcode?'باركود: '+r.barcode:''}</p>
@@ -63,8 +63,8 @@ export function InvoiceImport({products,variants=[],suppliers,pharmacy=false,tod
           {checks[i].error&&<p className="mt-2 text-xs text-[var(--danger)]">{checks[i].error}</p>}
         </details>)}
         <p className="text-sm font-bold">مجموع البنود: {total===null?'راجع البنود':formatMoney(total)}</p>
-        <label className="block text-sm">إجمالي الفاتورة الأصلية (للمطابقة)<input inputMode="numeric" className="ui-field" value={declared} disabled={busy||disabled} onChange={e=>{setDeclared(e.target.value);setReviewed(false)}}/></label>
-        {pharmacy?<label className="block text-sm">السداد<select className="ui-field" value={credit?'credit':'cash'} disabled={busy||disabled} onChange={e=>{setCredit(e.target.value==='credit');setReviewed(false)}}><option value="cash">نقداً</option><option value="credit">آجلاً</option></select></label>:<label className="block text-sm">المدفوع نقداً (صفر للآجل)<input className="ui-field" inputMode="numeric" value={cash} disabled={busy||disabled} onChange={e=>{setCash(e.target.value);setReviewed(false)}}/></label>}
+        <label className="block text-sm">إجمالي الفاتورة الأصلية (للمطابقة)<input aria-label="إجمالي الفاتورة المستوردة" inputMode="numeric" className="ui-field" value={declared} disabled={busy||disabled} onChange={e=>{setDeclared(e.target.value);setReviewed(false)}}/></label>
+        {pharmacy?<label className="block text-sm">السداد<select className="ui-field" value={credit?'credit':'cash'} disabled={busy||disabled} onChange={e=>{setCredit(e.target.value==='credit');setReviewed(false)}}><option value="cash">نقداً</option><option value="credit">آجلاً</option></select></label>:<label className="block text-sm">المدفوع نقداً (صفر للآجل)<input aria-label="المدفوع نقداً للفاتورة المستوردة" className="ui-field" inputMode="numeric" value={cash} disabled={busy||disabled} onChange={e=>{setCash(e.target.value);setReviewed(false)}}/></label>}
         <label className="flex gap-2 items-center text-sm"><input type="checkbox" checked={reviewed} disabled={busy||disabled} onChange={e=>setReviewed(e.target.checked)}/> راجعت كل البنود والوحدات والأسعار مقابل الأصل</label>
         <button type="button" className="ui-button ui-button-primary w-full" disabled={busy||disabled||definitionIndex!==null||!reviewed||checks.some(c=>!c.value)} onClick={()=>void apply()}>نقل إلى مسودة الشراء</button>
       </>}
