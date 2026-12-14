@@ -1,4 +1,5 @@
 import { InvoiceImport, type ImportedDraft } from '../purchases/InvoiceImport'
+import { normalizeSupplierInvoiceReference } from '../purchases/invoiceImport'
 import { useSaleLayout } from '../../components/saleLayoutPreference'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -128,7 +129,7 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
   }
   function applyImportedDraft(draft:ImportedDraft){
     if(!buy||w.busy||!w.ready||w.pending||cart.length||!draft.pharmacy.length||!w.suppliers.some(s=>s.id===draft.supplierId))throw new Error('أكمل الفاتورة أو الطلب المعلق أولاً')
-    if(lots.some(l=>l.invoice?.trim().toLowerCase()===draft.reference.trim().toLowerCase()&&l.supplierId===draft.supplierId))throw new Error('رقم فاتورة المورد مسجل بالفعل في التشغيلات')
+    if(lots.some(l=>normalizeSupplierInvoiceReference(l.invoice??'')===normalizeSupplierInvoiceReference(draft.reference)&&l.supplierId===draft.supplierId))throw new Error('رقم فاتورة المورد مسجل بالفعل في التشغيلات')
     setImported({reference:draft.reference,supplierId:draft.supplierId,total:draft.total})
     setCart(draft.pharmacy)
     setInvoice(draft.reference)

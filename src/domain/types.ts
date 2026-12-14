@@ -137,6 +137,8 @@ export interface Sale extends BaseRecord {
   idempotencyKey: string
   sourceType?: 'inventory' | 'restaurant'
   restaurantOrderId?: EntityId
+  /** Business day from the authoritative restaurant cancellation receipt. */
+  restaurantCancelledDateKey?: string
 }
 
 export interface PurchaseLineInput {

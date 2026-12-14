@@ -98,6 +98,9 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   }
   for (const movement of [...allCashMovements, ...allStockMovements]) recordCancellation(movement.type, movement.referenceId, movement.dateKey)
   for (const audit of audits) recordCancellation(audit.action, audit.referenceId, audit.dateKey)
+  for (const sale of allSales) {
+    if (sale.status==='cancelled' && (sale.sourceType==='restaurant'||sale.restaurantOrderId) && sale.restaurantCancelledDateKey) recordCancellation('sale_cancel',sale.id,sale.restaurantCancelledDateKey)
+  }
   const unresolvedCancellations = new Set<string>()
   const cancellationDate = (kind: 'sale' | 'purchase', invoice: {id: string; dateKey: string; status: string}) => {
     if (invoice.status !== 'cancelled') return undefined

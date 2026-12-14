@@ -2,7 +2,7 @@ import type { CashMovement, Customer, Debt, Payment, PaymentAllocation, Purchase
 import { sumSafeIntegers } from './money'
 
 type Side = 'customer' | 'supplier'
-type Invoice = {id:string; partyId?:string; dateKey:string; creditPaid:number; status:string}
+type Invoice = {id:string; partyId?:string; dateKey:string; creditPaid:number; status:string; sourceType?: Sale['sourceType']; restaurantOrderId?:string}
 type Refund = {id:string; invoiceId:string; dateKey:string; totalAmount:number}
 const validMoney = (n:number) => Number.isSafeInteger(n) && n>=0
 const validDate = (d:string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d+'T00:00:00Z')) && new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d
@@ -44,7 +44,15 @@ export function historicalDebtBalances(input:{
         if(i.status==='cancelled'&&linked.length){
           const day=input.cancelDate(side==='customer'?'sale':'purchase',i)
           if(!day)return null
-          for(const d of linked)add(d,day,d.originalAmount)
+          for(const d of linked){
+            let reduction=d.originalAmount
+            if(i.sourceType==='restaurant'||i.restaurantOrderId){
+              const paid=allocations.filter(a=>a.debtId===d.id)
+              if(paid.some(a=>!payments.some(p=>p.id===a.paymentId&&p.dateKey<=day)))return null
+              reduction=sumSafeIntegers([reduction,-sumSafeIntegers(paid.map(a=>a.amount))])
+            }
+            add(d,day,reduction)
+          }
         }else if(i.status!=='confirmed'&&i.status!=='cancelled')return null
       }
       const sidePayments=payments.filter(p=>p.partyType===side)
