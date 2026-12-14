@@ -94,6 +94,28 @@ try{
       await page.locator('.workspace-header').getByRole('link',{name:'الرئيسية',exact:true}).count().then(async count=>{if(count===1)await page.locator('.workspace-header').getByRole('link',{name:'الرئيسية',exact:true}).click();else await page.goto(base+'/')})
       await dashboard.getByRole('heading',{name,exact:true}).waitFor()
     }
+    if(activity==='grocery' && width===320){
+      phase='UX09 narrow phone toolbar and keyboard access'
+      await page.setViewportSize({width:280,height:740})
+      await page.evaluate(()=>document.documentElement.dataset.textSize='large')
+      const shell=page.locator('.workspace-shell')
+      await page.getByRole('button',{name:'هيئة الهاتف',exact:true}).click()
+      assert.equal(await shell.getAttribute('data-layout-mode'),'phone')
+      const header=page.locator('.workspace-header')
+      assert.ok(await header.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Toolbar reflows at narrow width with enlarged text')
+      for(const name of ['هيئة الهاتف','هيئة الكمبيوتر','تقليل الحركة','تسجيل الخروج']){
+        const box=await header.getByRole('button',{name,exact:true}).boundingBox()
+        assert.ok(box && box.x>=-1 && box.x+box.width<=281 && box.width>=44,name+' must remain reachable')
+      }
+      const skip=page.getByRole('link',{name:'انتقل إلى محتوى الصفحة',exact:true})
+      await skip.focus()
+      await skip.press('Enter')
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'workspace-content')
+      assert.equal(await shell.getAttribute('dir'),'rtl')
+      await page.evaluate(()=>document.documentElement.dataset.textSize='normal')
+      await page.setViewportSize({width,height})
+      console.log('PASS UX09: narrow 280px phone toolbar, enlarged text, RTL and keyboard skip target.')
+    }
     phase='verify persisted setup and correct identity'
     // With the pinned runner waitForFunction(async () => false) resolves on
     // its first poll. Test the resolved IndexedDB data in Node instead.
