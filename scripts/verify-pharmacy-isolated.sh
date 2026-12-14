@@ -38,7 +38,10 @@ create extension if not exists "uuid-ossp" with schema extensions;
 create extension if not exists pg_trgm with schema extensions;
 grant usage on schema extensions to public;
 SQL
-psql -Xq -v ON_ERROR_STOP=1 -f "$temp/schema.sql"
+# Stock PostgreSQL 17 already has the empty public schema. Preserve every
+# grant, object and constraint from the source schema, with fail-fast restore.
+sed 's/^CREATE SCHEMA public;$/CREATE SCHEMA IF NOT EXISTS public;/' "$temp/schema.sql" \
+  | psql -Xq --single-transaction -v ON_ERROR_STOP=1 -f -
 bash scripts/test-pharmacy-concurrency.sh
 npm install --prefix "$RUNNER_TEMP/perf10-driver" --no-save --package-lock=false pg@8.16.3
 export PHARMACY_PG="$RUNNER_TEMP/perf10-driver/node_modules/pg/lib/index.js"
