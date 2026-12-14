@@ -90,6 +90,7 @@ export function PurchasesScreen({ store }: Props) {
   const [supplierId, setSupplierId] = useState('')
   const [importReference,setImportReference]=useState('')
   const [importSupplier,setImportSupplier]=useState('')
+  const [importTotal,setImportTotal]=useState<number|null>(null)
   const [importVariants, setImportVariants] = useState<ProductVariant[]>([])
   const [importReady, setImportReady] = useState(false)
   useEffect(() => {
@@ -128,10 +129,11 @@ export function PurchasesScreen({ store }: Props) {
       setPendingIntents(pending)
       const latest = pending.filter((intent) => intent.executionState !== 'completed').at(-1)
       if (!latest) return
-      const command = latest.payload as { supplierId?: string; lines: Array<{ productId: string; variantId?: string; quantity: number; unit: SaleQuantityUnit; unitCost: number }> ; cashPaid: number; importReference?: string }
+      const command = latest.payload as { supplierId?: string; lines: Array<{ productId: string; variantId?: string; quantity: number; unit: SaleQuantityUnit; unitCost: number }> ; cashPaid: number; importReference?: string; importTotal?: number }
       setSupplierId(command.supplierId ?? '')
       setImportReference(command.importReference ?? '')
       setImportSupplier(command.importReference ? command.supplierId ?? '' : '')
+      setImportTotal(command.importReference ? command.importTotal ?? calculatePurchaseDraftTotal(command.lines) : null)
       const restoredLines = await Promise.all((command.lines ?? []).map(async (line) => {
         const product = await db.products.get(line.productId)
         const variant = line.variantId ? await db.productVariants.get(line.variantId) : undefined
@@ -171,7 +173,7 @@ export function PurchasesScreen({ store }: Props) {
     if (remaining.length > 0) setRecoveryRevision((value) => value + 1)
     else {
       setDraftLines([])
-      setImportReference('');setImportSupplier('')
+      setImportReference('');setImportSupplier('');setImportTotal(null)
       setSupplierId('')
       setCashPaid('')
     }
@@ -194,6 +196,7 @@ export function PurchasesScreen({ store }: Props) {
   const supplierNames = useMemo(() => new Map(suppliers.map((supplier) => [supplier.id, supplier.name])), [suppliers])
 
   const addProductToDraft = useCallback((product: Product, chosenUnit = defaultPurchaseUnit(product), chosenQuantity = '1', chosenCost = defaultUnitCost(product, chosenUnit), variantId?: string, variantRecord?: ProductVariant) => {
+    if(actionLock.current||importReference)return
     setDraftLines((current) => {
       const existing = current.find((line) => line.productId === product.id && line.variantId === variantId && line.unit === chosenUnit && line.unitCost === String(chosenCost))
       if (existing) {
@@ -212,7 +215,7 @@ export function PurchasesScreen({ store }: Props) {
     })
     setError('')
     setSuccess('')
-  }, [selectedVariants])
+  }, [selectedVariants,importReference])
 
   function addSelectedProduct() {
     if (!selectedProduct) {
@@ -255,7 +258,7 @@ export function PurchasesScreen({ store }: Props) {
 
   async function addSupplier() {
     setError('')
-    if (actionLock.current) return
+    if (actionLock.current||importReference) return
     if (!supplierName.trim()) {
       setError('يرجى إدخال اسم المورد')
       return
@@ -284,11 +287,13 @@ export function PurchasesScreen({ store }: Props) {
   async function applyImportedDraft(draft: ImportedDraft) {
     if(actionLock.current||loading||loadError||!recoveryReady||pendingIntents.some(i=>i.executionState!=='completed')||draftLines.length)throw new Error('أكمل الفاتورة الحالية أو المسودة المعلقة أولاً')
     if(!suppliers.some(s=>s.id===draft.supplierId)||!draft.retail.length)throw new Error('تعذر مطابقة الفاتورة')
-    const key=await importedPurchaseKey(store.id,draft.supplierId,draft.reference)
-    const duplicate=await db.purchases.where('idempotencyKey').equals(key).filter(p=>p.storeId===store.id).first()
-    if(duplicate)throw new Error('رقم فاتورة المورد مسجل بالفعل؛ راجع سجل الشراء')
-    if(actionLock.current)throw new Error('توجد عملية قيد الحفظ')
-    setImportReference(draft.reference);setImportSupplier(draft.supplierId)
+    actionLock.current=true;setSaving(true)
+    try {
+      const key=await importedPurchaseKey(store.id,draft.supplierId,draft.reference)
+      const duplicate=await db.purchases.where('idempotencyKey').equals(key).filter(p=>p.storeId===store.id).first()
+      if(duplicate)throw new Error('رقم فاتورة المورد مسجل بالفعل؛ راجع سجل الشراء')
+    }finally{actionLock.current=false;setSaving(false)}
+    setImportReference(draft.reference);setImportSupplier(draft.supplierId);setImportTotal(draft.total)
     setDraftLines(draft.retail.map(l=>({...l,variantLabel:l.variantId?purchaseVariantLabel(importVariants.find(v=>v.id===l.variantId)):undefined})))
     setSupplierId(draft.supplierId)
     setCashPaid(draft.cashPaid)
@@ -305,7 +310,7 @@ export function PurchasesScreen({ store }: Props) {
       return
     }
     if (!preview.ready) { setError(preview.error || 'تحقق من بيانات الفاتورة'); return }
-    if(importReference && supplierId!==importSupplier){setError('المورد لا يطابق الفاتورة المستوردة');return}
+    if(importReference && (supplierId!==importSupplier||preview.total!==importTotal)){setError('المورد أو الإجمالي لا يطابق الفاتورة المستوردة. ألغِ المسودة وأعد مراجعتها.');return}
     try {
       actionLock.current = true
       setSaving(true)
@@ -325,7 +330,7 @@ export function PurchasesScreen({ store }: Props) {
 
       const invoiceKey=importReference?await importedPurchaseKey(store.id,supplierId,importReference):undefined
       const purchaseCommand = {
-        ...(importReference?{importReference}:{}),
+        ...(importReference?{importReference,importTotal}:{}),
         storeId: store.id,
         supplierId: supplierId || undefined,
         lines,
@@ -339,7 +344,7 @@ export function PurchasesScreen({ store }: Props) {
       )
       setSuccess(`تم حفظ فاتورة الشراء بقيمة ${formatMoney(total)} وتحديث المخزون`)
       setDraftLines([])
-      setImportReference('');setImportSupplier('')
+      setImportReference('');setImportSupplier('');setImportTotal(null)
       setCashPaid('')
       setSelectedId('')
       setSelectedVariantId('')
@@ -411,6 +416,7 @@ export function PurchasesScreen({ store }: Props) {
   }
 
   function updateLine(index: number, patch: Partial<DraftLine>) {
+    if(actionLock.current||importReference)return
     setDraftLines((current) => current.map((line, lineIndex) => lineIndex === index ? { ...line, ...patch } : line))
   }
 
@@ -449,11 +455,11 @@ export function PurchasesScreen({ store }: Props) {
           <div><p className="text-xs font-bold text-ds-action">بنود الفاتورة</p><h2 className="mt-1 font-bold text-ds-ink dark:text-slate-100">إضافة أصناف للفاتورة</h2></div>
           <span className="text-xs text-slate-500">يمكنك جمع أكثر من صنف في فاتورة واحدة</span>
         </div>
-        {importReference&&<div className="mt-3 rounded-xl border border-[var(--ds-line)] p-3 text-sm"><strong>مرجع فاتورة المورد: <bdi>{importReference}</bdi></strong><button type="button" className="ui-button ui-button-secondary ms-2 text-xs" disabled={purchaseBusy||pendingIntents.some(i=>i.executionState!=='completed')} onClick={()=>{if(actionLock.current)return;setDraftLines([]);setImportReference('');setImportSupplier('');setCashPaid('')}}>إلغاء المسودة المستوردة</button></div>}
+        {importReference&&<div className="mt-3 rounded-xl border border-[var(--ds-line)] p-3 text-sm"><strong>مرجع فاتورة المورد: <bdi>{importReference}</bdi></strong><button type="button" className="ui-button ui-button-secondary ms-2 text-xs" disabled={purchaseBusy||pendingIntents.some(i=>i.executionState!=='completed')} onClick={()=>{if(actionLock.current)return;setDraftLines([]);setImportReference('');setImportSupplier('');setImportTotal(null);setCashPaid('')}}>إلغاء المسودة المستوردة</button></div>}
         {store.role !== 'cashier' && <InvoiceImport key={store.id} products={products} variants={importVariants} suppliers={suppliers} today={''} disabled={Boolean(importReference) || !importReady || purchaseBusy || loading || Boolean(loadError) || !recoveryReady || draftLines.length > 0 || pendingIntents.some(i=>i.executionState!=='completed')} onApply={applyImportedDraft} renderDefinition={(row,onSaved,onCancel)=><InlinePurchaseProduct store={store} row={row} disabled={purchaseBusy||!recoveryReady} onSaved={p=>{onSaved(p);void reload()}} onCancel={onCancel}/>}/>}
-        <div className="mt-3">
+        {!importReference&&<div className="mt-3">
           <BarcodeScanner onResult={handleBarcode} onError={setError} label="مسح باركود الصنف" />
-        </div>
+        </div>}
         <div className="purchase-line mt-4">
           <label className="block min-w-0 text-xs font-bold text-slate-600">الصنف
           <select className="ui-field mt-2 text-sm" value={selectedId} onChange={(event) => {
@@ -507,7 +513,7 @@ export function PurchasesScreen({ store }: Props) {
           <label className="block min-w-0 text-xs font-bold text-slate-600">{unit === 'gram' ? 'تكلفة الكيلو · ر.ي' : 'تكلفة الوحدة · ر.ي'}
           <input inputMode="numeric" className="ui-field mt-2 text-sm" aria-label={unit === 'gram' ? 'تكلفة الكيلو للشراء' : 'تكلفة وحدة الشراء'} placeholder="أدخل التكلفة" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
           </label>
-          <button type="button" onClick={addSelectedProduct} className="ui-button ui-button-primary">إضافة الصنف</button>
+          <button type="button" disabled={Boolean(importReference)||purchaseBusy} onClick={addSelectedProduct} className="ui-button ui-button-primary">إضافة الصنف</button>
         </div>
         {draftLines.length > 0 ? (
           <div className="mt-5 space-y-2">
@@ -524,14 +530,14 @@ export function PurchasesScreen({ store }: Props) {
                       {line.variantId && <p className="mt-1 break-words text-xs font-semibold text-[var(--control-focus)]">{line.variantLabel || 'خيار المنتج'}</p>}
                       <p className="mt-1 text-xs text-slate-500">المخزون الحالي: {product?.quantity ?? '—'}</p>
                     </div>
-                    <button type="button" onClick={() => setDraftLines((current) => current.filter((_, lineIndex) => lineIndex !== index))} className="ui-button ui-button-danger text-xs">إزالة</button>
+                    <button type="button" disabled={Boolean(importReference)||purchaseBusy} onClick={() => {if(!actionLock.current&&!importReference)setDraftLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}} className="ui-button ui-button-danger text-xs">إزالة</button>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     <label className="text-xs text-slate-500">الكمية
-                      <input inputMode="numeric" className="ui-field mt-1 text-sm" value={line.quantity} onChange={(event) => updateLine(index, { quantity: event.target.value })} />
+                      <input inputMode="numeric" disabled={Boolean(importReference)||purchaseBusy} className="ui-field mt-1 text-sm" value={line.quantity} onChange={(event) => updateLine(index, { quantity: event.target.value })} />
                     </label>
                     <label className="text-xs text-slate-500">الوحدة
-                      <select disabled={Boolean(line.variantId)} className="ui-field mt-1 text-sm" value={line.unit} onChange={(event) => {
+                      <select disabled={Boolean(line.variantId)||Boolean(importReference)||purchaseBusy} className="ui-field mt-1 text-sm" value={line.unit} onChange={(event) => {
                         const nextUnit = event.target.value as SaleQuantityUnit
                         updateLine(index, {
                           unit: nextUnit,
@@ -544,7 +550,7 @@ export function PurchasesScreen({ store }: Props) {
                       </select>
                     </label>
                     <label className="text-xs text-slate-500">{line.unit === 'gram' ? 'تكلفة الكيلو' : 'تكلفة الوحدة'}
-                      <input inputMode="numeric" className="ui-field mt-1 text-sm" value={line.unitCost} onChange={(event) => updateLine(index, { unitCost: event.target.value })} />
+                      <input inputMode="numeric" disabled={Boolean(importReference)||purchaseBusy} className="ui-field mt-1 text-sm" value={line.unitCost} onChange={(event) => updateLine(index, { unitCost: event.target.value })} />
                     </label>
                     <div className="min-w-0 flex flex-col justify-center rounded-lg bg-[var(--ds-surface)] px-3 py-2">
                       <span className="text-[11px] text-slate-500">إجمالي السطر</span>
@@ -566,7 +572,7 @@ export function PurchasesScreen({ store }: Props) {
       <section className="mt-5 grid gap-4 lg:grid-cols-[1fr_1fr]">
         <div id="purchase-supplier" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-ds-surface-soft">
           <p className="text-xs font-bold text-ds-action">جهة التوريد</p><h2 className="mt-1 font-bold text-ds-ink dark:text-slate-100">بيانات المورد</h2>
-          <select aria-label="المورد" className="ui-field mt-3 text-sm" disabled={purchaseBusy} value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>
+          <select aria-label="المورد" className="ui-field mt-3 text-sm" disabled={purchaseBusy||Boolean(importReference)} value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>
             <option value="">مورد غير مسجل / شراء نقدي</option>
             {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name} · رصيده {formatMoney(supplier.balance)}</option>)}
           </select>
@@ -576,7 +582,7 @@ export function PurchasesScreen({ store }: Props) {
               <input aria-label="اسم المورد" className="ui-field text-sm" placeholder="اسم المورد" value={supplierName} onChange={(event) => setSupplierName(event.target.value)} />
               <input type="tel" aria-label="رقم هاتف المورد" className="ui-field text-sm" placeholder="رقم الهاتف (اختياري)" value={supplierPhone} onChange={(event) => setSupplierPhone(event.target.value)} />
             </div>
-            <button type="button" disabled={savingSupplier || saving} aria-busy={savingSupplier} className="ui-button ui-button-secondary mt-2 " onClick={() => void addSupplier()}>{savingSupplier && <span className="ui-button-spinner" aria-hidden="true" />}{savingSupplier ? 'جارٍ حفظ المورد...' : 'حفظ المورد'}</button>
+            <button type="button" disabled={savingSupplier || saving || Boolean(importReference)} aria-busy={savingSupplier} className="ui-button ui-button-secondary mt-2 " onClick={() => void addSupplier()}>{savingSupplier && <span className="ui-button-spinner" aria-hidden="true" />}{savingSupplier ? 'جارٍ حفظ المورد...' : 'حفظ المورد'}</button>
           </details>
         </div>
 
@@ -613,7 +619,7 @@ export function PurchasesScreen({ store }: Props) {
             {preview.error && <p className="mt-3 text-sm font-bold leading-6 text-[var(--danger)]" role="status">{preview.error}</p>}
             {!draftLines.length && <p className="mt-3 text-xs text-[var(--ds-muted)]">أضف الأصناف لعرض المبالغ.</p>}
           </div>
-          <button type="button" disabled={purchaseBusy || loading || Boolean(loadError) || !recoveryReady || !preview.ready} onClick={() => void savePurchase()} aria-busy={saving} className="ui-button ui-button-primary w-full mt-4 ">{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ حفظ الفاتورة...' : 'حفظ فاتورة الشراء وتحديث المخزون'}</button>
+          <button type="button" disabled={purchaseBusy || loading || Boolean(loadError) || !recoveryReady || !preview.ready || Boolean(importReference && (supplierId!==importSupplier||preview.total!==importTotal))} onClick={() => void savePurchase()} aria-busy={saving} className="ui-button ui-button-primary w-full mt-4 ">{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ حفظ الفاتورة...' : 'حفظ فاتورة الشراء وتحديث المخزون'}</button>
         </div>
       </section>
 

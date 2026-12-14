@@ -21,7 +21,7 @@ export function invoiceColumn(value:unknown):keyof ImportRow|undefined {return a
 export function invoiceHeader(cells: unknown[]): (keyof ImportRow)[] | null {
   const keys = cells.map(invoiceColumn)
   if (keys.some(k=>!k) || new Set(keys).size!==keys.length || !['name','quantity','unit','cost','total'].every(k=>keys.includes(k as keyof ImportRow))) return null
-  return keys
+  return keys.filter((key): key is keyof ImportRow => key !== undefined)
 }
 export function parseInvoiceTable(sheet: unknown[][]): ImportRow[] {
   const rows = sheet.filter(row=>row.some(v=>norm(v)))

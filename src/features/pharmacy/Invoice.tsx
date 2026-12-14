@@ -25,6 +25,7 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
   const saleLayout = useSaleLayout(w.store.id)
   const [params] = useSearchParams()
   const [cart, setCart] = useState<Line[]>([])
+  const [imported,setImported]=useState<{reference:string;supplierId:string;total:number}|null>(null)
   const [query, setQuery] = useState('')
   const [selected, select] = useState<Product>()
   const [scan, setScan] = useState<Scan>()
@@ -128,6 +129,7 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
   function applyImportedDraft(draft:ImportedDraft){
     if(!buy||w.busy||!w.ready||w.pending||cart.length||!draft.pharmacy.length||!w.suppliers.some(s=>s.id===draft.supplierId))throw new Error('أكمل الفاتورة أو الطلب المعلق أولاً')
     if(lots.some(l=>l.invoice?.trim().toLowerCase()===draft.reference.trim().toLowerCase()&&l.supplierId===draft.supplierId))throw new Error('رقم فاتورة المورد مسجل بالفعل في التشغيلات')
+    setImported({reference:draft.reference,supplierId:draft.supplierId,total:draft.total})
     setCart(draft.pharmacy)
     setInvoice(draft.reference)
     setParty(draft.supplierId)
@@ -135,6 +137,7 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
     select(undefined);setQuery('')
   }
   async function complete() {
+    if(imported&&(total!==imported.total||invoice.trim()!==imported.reference||party!==imported.supplierId)){w.warn('الفاتورة لا تطابق المستند المستورد');return}
     const receipt = await w.submit({
       kind: buy ? 'purchase' : 'sale',
       today: w.today,
@@ -145,6 +148,7 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
     })
     if (receipt) {
       setCart([])
+      setImported(null)
       setInvoice('')
       setParty('')
       setCredit(false)
@@ -157,7 +161,7 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
           <h2>
             <Search size={19} /> {buy ? 'أضف سطر توريد' : 'اختر الصنف'}
           </h2>
-          {buy && w.store.role !== 'cashier' && <InvoiceImport key={w.store.id} products={w.products} suppliers={w.suppliers} pharmacy today={w.today} disabled={w.busy||!w.ready||Boolean(w.pending)||cart.length>0} onApply={applyImportedDraft} renderDefinition={(row,onSaved,onCancel)=><div className="mt-3"><p>تحقق من تعريف الدواء ووحداته وضابط الصرف. لا يضاف رصيد حتى اعتماد التوريد.</p><Editor w={w} initial={{name:row.name,barcode:row.barcode}} onSaved={onSaved}/><button type="button" disabled={w.busy} className="ph-btn" onClick={onCancel}>رجوع</button></div>}/>}
+          {buy && w.store.role !== 'cashier' && <InvoiceImport key={w.store.id} products={w.products} suppliers={w.suppliers} pharmacy today={w.today} disabled={w.busy||!w.ready||Boolean(w.pending)||cart.length>0||Boolean(imported)} onApply={applyImportedDraft} renderDefinition={(row,onSaved,onCancel)=><div className="mt-3"><p>تحقق من تعريف الدواء ووحداته وضابط الصرف. لا يضاف رصيد حتى اعتماد التوريد.</p><Editor w={w} initial={{name:row.name,barcode:row.barcode}} onSaved={onSaved}/><button type="button" disabled={w.busy} className="ph-btn" onClick={onCancel}>رجوع</button></div>}/>}
           <input
             className="ui-field"
             type="search"
@@ -308,9 +312,9 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
               )}
               <button
                 className="ph-btn main"
-                disabled={!planned || cart.length >= 100 || w.busy}
+                disabled={!planned || cart.length >= 100 || w.busy || Boolean(imported)}
                 onClick={() => {
-                  if (planned) {
+                  if (planned&&!imported&&!w.busy) {
                     setCart([...cart, planned])
                     select(undefined)
                     setQuery('')
@@ -347,12 +351,14 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
         <h2>
           <ShoppingBag size={20} /> فاتورة {buy ? 'شراء' : 'بيع'} · {cart.length}
         </h2>
+        {imported&&<div className="ph-panel"><p>فاتورة مستوردة تمت مطابقة إجماليها. للتعديل، ألغ المسودة وأعد مراجعة المستند.</p><button type="button" className="ph-btn" disabled={w.busy||Boolean(w.pending)} onClick={()=>{if(w.busy||w.pending)return;setCart([]);setImported(null);setInvoice('');setParty('')}}>إلغاء المسودة المستوردة</button></div>}
         {buy && (
           <label>
             رقم فاتورة المورد
             <input
               className="ui-field"
               value={invoice}
+              disabled={Boolean(imported)||w.busy}
               maxLength={100}
               onChange={(e) => setInvoice(e.target.value)}
             />
@@ -370,6 +376,7 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
             <b>{formatMoney(l.price * l.factor * l.quantity)}</b>
             <button
               aria-label="حذف السطر"
+              disabled={Boolean(imported)||w.busy}
               className="ph-btn"
               onClick={() => setCart(cart.filter((_, j) => j !== i))}
             >
@@ -392,7 +399,7 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
           <>
             <label>
               {buy ? 'المورد' : 'العميل'}
-              <select className="ui-field" value={party} onChange={(e) => setParty(e.target.value)}>
+              <select className="ui-field" value={party} disabled={Boolean(imported)||w.busy} onChange={(e) => setParty(e.target.value)}>
                 <option value="">اختر من الدليل</option>
                 {parties.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -411,7 +418,7 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
               />
               <button
                 className="ph-btn"
-                disabled={!name.trim() || w.busy}
+                disabled={!name.trim() || w.busy || Boolean(imported)}
                 onClick={() =>
                   w.update(async () => {
                     const p = await (buy ? createSupplier : createCustomer)({ storeId: w.store.id, name })
@@ -428,7 +435,7 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
         <button
           className="ph-btn main"
           disabled={
-            !cartValid || !w.ready || !cart.length || ((buy || credit) && !party) || (buy && !invoice.trim())
+            !cartValid || !w.ready || !cart.length || ((buy || credit) && !party) || (buy && !invoice.trim()) || Boolean(imported&&(total!==imported.total||invoice.trim()!==imported.reference||party!==imported.supplierId))
           }
           onClick={complete}
         >
