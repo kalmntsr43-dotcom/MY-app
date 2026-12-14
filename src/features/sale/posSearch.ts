@@ -20,6 +20,21 @@ export function filterPosProducts<T extends PosSearchableProduct>(
   )
 }
 
+// Build once per catalog snapshot, not on every keystroke. Keep fields
+// separate so a query cannot accidentally match across field boundaries.
+export function createPosProductSearch<T extends PosSearchableProduct>(products: readonly T[]): (query: string) => T[] {
+  const index = products.map(product => ({
+    product,
+    fields: [product.name, product.barcode, product.unitBarcode, product.cartonBarcode, product.category, product.extraField]
+      .map(value => value?.toLocaleLowerCase()),
+  }))
+  return query => {
+    const needle = query.trim().toLocaleLowerCase()
+    if (!needle) return [...products]
+    return index.filter(entry => entry.fields.some(value => value?.includes(needle))).map(entry => entry.product)
+  }
+}
+
 export function createInvoiceId(
   timestamp = Date.now(),
   uniquePart: string = crypto.randomUUID(),
