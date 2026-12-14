@@ -127,3 +127,15 @@ it('uses bounded touch, navigation, dialog and report transitions',()=>{
   expect(later).toContain('--canvas: #0B1623;')
   expect(later).toContain('--ink: var(--compat-dark-ink);')
 })
+
+it('UX09 provides a keyboard skip target before repeated workspace navigation', () => {
+  const workspace=source('../ShopWorkspace.tsx')
+  const css=source('../index.css')
+  expect(workspace.indexOf('href="#workspace-content"')).toBeGreaterThan(-1)
+  expect(workspace.indexOf('href="#workspace-content"')).toBeLessThan(workspace.indexOf('<header ref={headerRef}'))
+  expect(workspace).toContain('<main id="workspace-content" tabIndex={-1}')
+  expect(workspace).toContain("target.focus({ preventScroll: true })")
+  expect(workspace).toContain('focus:not-sr-only')
+  expect(css).toContain('#workspace-content[tabindex="-1"]:focus-visible')
+  expect(css).toContain('scroll-margin-block-start:calc(var(--workspace-header-height,68px) + 8px)')
+})
