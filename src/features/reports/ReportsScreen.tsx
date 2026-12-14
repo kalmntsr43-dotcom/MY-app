@@ -565,15 +565,15 @@ export function ReportsScreen({ store }: Props) {
                 <p className="mt-1 text-xs leading-6 text-slate-500">تفصيل مستقل لكل خيار مسجل للمنتج؛ الأرقام تمثل الحركات خلال الفترة ولا تمثل الرصيد الحالي.</p>
               </div>
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول حركة المخزون حسب الخيارات، قابل للتمرير أفقياً">
-                <table className="min-w-[980px] w-full text-start text-sm">
+                <table className="min-w-[1120px] w-full text-start text-sm">
                   <thead><tr className="bg-[var(--ds-surface-soft)] text-xs text-[var(--ds-muted)]">
-                    <th scope="col" className="px-4 py-3 font-semibold">المنتج والخيار</th><th scope="col" className="px-4 py-3 font-semibold">شراء</th><th scope="col" className="px-4 py-3 font-semibold">بيع</th><th scope="col" className="px-4 py-3 font-semibold">مرتجع بيع</th><th scope="col" className="px-4 py-3 font-semibold">مرتجع شراء</th><th scope="col" className="px-4 py-3 font-semibold">تالف</th><th scope="col" className="px-4 py-3 font-semibold">جرد</th><th scope="col" className="px-4 py-3 font-semibold">صافي التغير</th><th scope="col" className="px-4 py-3 font-semibold">أثر التكلفة</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">المنتج والخيار</th><th scope="col" className="px-4 py-3 font-semibold">افتتاحي</th><th scope="col" className="px-4 py-3 font-semibold">شراء</th><th scope="col" className="px-4 py-3 font-semibold">بيع</th><th scope="col" className="px-4 py-3 font-semibold">مرتجع بيع</th><th scope="col" className="px-4 py-3 font-semibold">مرتجع شراء</th><th scope="col" className="px-4 py-3 font-semibold">تالف</th><th scope="col" className="px-4 py-3 font-semibold">جرد</th><th scope="col" className="px-4 py-3 font-semibold">إلغاء بيع</th><th scope="col" className="px-4 py-3 font-semibold">إلغاء شراء</th><th scope="col" className="px-4 py-3 font-semibold">صافي التغير</th><th scope="col" className="px-4 py-3 font-semibold">أثر التكلفة</th>
                   </tr></thead>
                   <tbody>{report.variantStockMovementAnalysis.map(item => (
                     <tr key={item.variantId} className="border-t border-[var(--ds-line)]">
                       <td className="px-4 py-3 font-bold">{item.productName}<span className="block text-xs font-normal text-slate-500">{item.variantLabel} · {item.movementCount} حركة</span></td>
-                      <td className="px-4 py-3 tabular-nums">{item.byType.purchase}</td><td className="px-4 py-3 tabular-nums">{item.byType.sale}</td><td className="px-4 py-3 tabular-nums">{item.byType.sale_return}</td>
-                      <td className="px-4 py-3 tabular-nums">{item.byType.purchase_return}</td><td className="px-4 py-3 tabular-nums">{item.byType.damage}</td><td className="px-4 py-3 tabular-nums">{item.byType.count}</td>
+                      <td className="px-4 py-3 tabular-nums">{item.byType.opening}</td><td className="px-4 py-3 tabular-nums">{item.byType.purchase}</td><td className="px-4 py-3 tabular-nums">{item.byType.sale}</td><td className="px-4 py-3 tabular-nums">{item.byType.sale_return}</td>
+                      <td className="px-4 py-3 tabular-nums">{item.byType.purchase_return}</td><td className="px-4 py-3 tabular-nums">{item.byType.damage}</td><td className="px-4 py-3 tabular-nums">{item.byType.count}</td><td className="px-4 py-3 tabular-nums">{item.byType.sale_cancel}</td><td className="px-4 py-3 tabular-nums">{item.byType.purchase_cancel}</td>
                       <td className="px-4 py-3 font-bold tabular-nums">{item.quantityChange}</td><td className="px-4 py-3 tabular-nums">{formatMoney(item.costImpact)}</td>
                     </tr>
                   ))}</tbody>
