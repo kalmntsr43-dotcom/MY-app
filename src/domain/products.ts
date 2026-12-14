@@ -5,6 +5,7 @@ import { arabicDigitsToEnglish, parseIntegerAmount } from './money'
 import type { EntityId, Product, StockMovement } from './types'
 import { calculatePackageLineTotal, calculatePerKilogramLineTotal } from './quantity'
 import { adenDateKey } from './ledger'
+import { isPostingDateClosed } from './closing'
 
 export type ProductInput = Omit<Product, 'id' | 'storeId' | 'createdAt' | 'updatedAt'>
 
@@ -37,7 +38,7 @@ async function saveProductInTransaction(
   const normalizedUnitBarcode = input.unitBarcode?.trim() || input.barcode?.trim() || undefined
   const normalizedCartonBarcode = input.cartonBarcode?.trim() || undefined
   const normalizedBarcode = input.barcode?.trim() || normalizedUnitBarcode
-  if (normalizedUnitBarcode && normalizedCartonBarcode && normalizedUnitBarcode === normalizedCartonBarcode) {
+  if (normalizedCartonBarcode && (normalizedUnitBarcode === normalizedCartonBarcode || normalizedBarcode === normalizedCartonBarcode)) {
     throw new Error('باركود الحبة والكرتون يجب أن يكونا مختلفين')
   }
   const submittedBarcodes = [...new Set([normalizedBarcode, normalizedUnitBarcode, normalizedCartonBarcode].filter((value): value is string => Boolean(value)))]
@@ -47,7 +48,7 @@ async function saveProductInTransaction(
       .filter((product) =>
         product.id !== id &&
         submittedBarcodes.some((code) =>
-          code === product.barcode || code === product.unitBarcode || code === product.cartonBarcode
+          code === product.barcode?.trim() || code === product.unitBarcode?.trim() || code === product.cartonBarcode?.trim()
         )
       )
       .first()
@@ -64,6 +65,11 @@ async function saveProductInTransaction(
   if (existing && existing.storeId !== storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
   if (existing && existing.unit !== input.unit) throw new Error('لا يمكن تغيير وحدة تخزين الصنف بعد إنشائه؛ أنشئ صنفاً جديداً بالوحدة الصحيحة')
   if (existing && existing.quantity !== input.quantity) throw new Error('لا تعدل المخزون من بيانات الصنف؛ استخدم فاتورة شراء أو تسوية الجرد')
+
+  const openingDate = adenDateKey(new Date(timestamp))
+  if (!existing && input.quantity > 0 && await isPostingDateClosed(storeId, openingDate)) {
+    throw new Error('تم إقفال هذا اليوم أو فترة لاحقة؛ لا يمكن تسجيل رصيد مخزون افتتاحي')
+  }
 
   const stockValue = existing
     ? existing.stockValue
@@ -90,7 +96,7 @@ async function saveProductInTransaction(
 
   let openingMovement: StockMovement | undefined
   if (!existing && product.quantity > 0) {
-    const dateKey = adenDateKey()
+    const dateKey = openingDate
     openingMovement = {
       id: crypto.randomUUID(),
       storeId,
@@ -119,7 +125,7 @@ async function saveProductInTransaction(
 }
 
 export async function saveProduct(storeId: EntityId, input: ProductInput, id?: EntityId): Promise<Product> {
-  return db.transaction('rw', [db.products, db.productVariants, db.stockMovements, db.stores, db.syncOutbox], () =>
+  return db.transaction('rw', [db.dayCloses, db.products, db.productVariants, db.stockMovements, db.stores, db.syncOutbox], () =>
     saveProductInTransaction(storeId, input, id),
   )
 }
@@ -259,7 +265,7 @@ export async function importProductCsv(storeId: EntityId, text: string): Promise
   const preview = previewProductCsv(text)
   if (preview.length === 0) throw new Error('ملف CSV لا يحتوي على منتجات')
   if (preview.some((row) => row.error)) throw new Error('يوجد أخطاء في ملف CSV؛ لم يتم حفظ أي صف')
-  return db.transaction('rw', [db.products, db.productVariants, db.stockMovements, db.stores, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.dayCloses, db.products, db.productVariants, db.stockMovements, db.stores, db.syncOutbox], async () => {
     for (const row of preview) {
       await saveProductInTransaction(storeId, {
         name: row.name,
