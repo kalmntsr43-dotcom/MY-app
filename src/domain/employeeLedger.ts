@@ -1,10 +1,11 @@
 import { db } from '../data/db'
 import { sumSafeIntegers } from './money'
 import { isPostingDateClosed } from './closing'
+import { adenDateKey } from './ledger'
 import type { CashMovement, Employee, EmployeeLedgerEntry, EmployeeMovementType, EmployeePayTerm, EmployeeWorkEntry, EmployeeWorkUnit } from './types'
 
 const nowIso = () => new Date().toISOString()
-const dateKey = () => nowIso().slice(0, 10)
+const dateKey = adenDateKey
 const id = () => crypto.randomUUID()
 const validMoney = (value: number) => Number.isSafeInteger(value) && value > 0
 const validQuantity = (value: number) => Number.isSafeInteger(value) && value > 0
@@ -43,6 +44,10 @@ export function calculateEmployeeWage(
 
 export function summarizeEmployeeLedger(rows: EmployeeLedgerEntry[]): EmployeeBalance {
   const byId = new Map(rows.map((row) => [row.id, row]));
+  if (byId.size !== rows.length || rows.some(row => !validMoney(row.amountYer) ||
+      !Number.isSafeInteger(row.payableDelta) || !Number.isSafeInteger(row.advanceBalanceDelta))) {
+    throw new Error('بيانات سجل الأجور غير صالحة أو مكررة.')
+  }
   const reversed = new Set<string>();
   for (const row of rows) {
     if (row.movementType !== 'reversal') continue;
@@ -59,40 +64,54 @@ export function summarizeEmployeeLedger(rows: EmployeeLedgerEntry[]): EmployeeBa
     reversed.add(original.id);
   }
 
-  const empty: EmployeeBalance = {
-    earned: 0, paid: 0, deductions: 0, payable: 0,
-    advancesIssued: 0, advancesRepaid: 0, advancesRecovered: 0, advanceBalance: 0,
+  // Use exact totals, not order-dependent floating point additions. Historical
+  // rows are read as stored; no amounts are rounded or rewritten.
+  const empty: Record<keyof EmployeeBalance, bigint> = {
+    earned: 0n, paid: 0n, deductions: 0n, payable: 0n,
+    advancesIssued: 0n, advancesRepaid: 0n, advancesRecovered: 0n, advanceBalance: 0n,
   };
-  return rows.reduce<EmployeeBalance>((sum, row) => {
-    const sign = row.movementType === 'reversal' ? -1 : 1;
+  const totals = rows.reduce((sum, row) => {
+    const sign = row.movementType === 'reversal' ? -1n : 1n;
     const source = row.movementType === 'reversal'
       ? byId.get(row.reversalOfId!)!
       : row;
     switch (source.movementType) {
       case 'wage_accrual':
       case 'bonus_accrual':
-        sum.earned += sign * source.amountYer;
+        sum.earned += sign * BigInt(source.amountYer);
         break;
       case 'payment':
-        sum.paid += sign * source.amountYer;
+        sum.paid += sign * BigInt(source.amountYer);
         break;
       case 'deduction':
-        sum.deductions += sign * source.amountYer;
+        sum.deductions += sign * BigInt(source.amountYer);
         break;
       case 'advance_issued':
-        sum.advancesIssued += sign * source.amountYer;
+        sum.advancesIssued += sign * BigInt(source.amountYer);
         break;
       case 'advance_repayment':
-        sum.advancesRepaid += sign * source.amountYer;
+        sum.advancesRepaid += sign * BigInt(source.amountYer);
         break;
       case 'advance_recovery':
-        sum.advancesRecovered += sign * source.amountYer;
+        sum.advancesRecovered += sign * BigInt(source.amountYer);
         break;
     }
-    sum.payable += row.payableDelta;
-    sum.advanceBalance += row.advanceBalanceDelta;
+    sum.payable += BigInt(row.payableDelta);
+    sum.advanceBalance += BigInt(row.advanceBalanceDelta);
     return sum;
   }, empty);
+  const safe = (value: bigint): number => {
+    if (value > BigInt(Number.MAX_SAFE_INTEGER) || value < BigInt(Number.MIN_SAFE_INTEGER)) {
+      throw new Error('إجمالي سجل الأجور يتجاوز الحد الحسابي الآمن.')
+    }
+    return Number(value)
+  }
+  return {
+    earned: safe(totals.earned), paid: safe(totals.paid), deductions: safe(totals.deductions),
+    payable: safe(totals.payable), advancesIssued: safe(totals.advancesIssued),
+    advancesRepaid: safe(totals.advancesRepaid), advancesRecovered: safe(totals.advancesRecovered),
+    advanceBalance: safe(totals.advanceBalance),
+  };
 }
 
 /** Period payroll expense, using complete ledger history to resolve reversals. */
@@ -114,10 +133,13 @@ export async function listEmployees(storeId: string): Promise<Employee[]> {
   return db.employees.where('storeId').equals(storeId).toArray()
 }
 
+async function employeeLedgerRows(storeId: string, employeeId: string): Promise<EmployeeLedgerEntry[]> {
+  return db.employeeLedgerEntries.where('[storeId+employeeId+dateKey]')
+    .between([storeId, employeeId, '0000-01-01'], [storeId, employeeId, '\uffff']).toArray()
+}
+
 export async function getEmployeeBalance(storeId: string, employeeId: string): Promise<EmployeeBalance> {
-  const rows = await db.employeeLedgerEntries.where('[storeId+employeeId+dateKey]')
-    .between([storeId, employeeId, '0000-01-01'], [storeId, employeeId, '\\uffff']).toArray()
-  return summarizeEmployeeLedger(rows)
+  return summarizeEmployeeLedger(await employeeLedgerRows(storeId, employeeId))
 }
 
 function makeLedger(input: Omit<EmployeeLedgerEntry, 'id' | 'createdAt' | 'updatedAt'>): EmployeeLedgerEntry {
@@ -128,6 +150,7 @@ function makeLedger(input: Omit<EmployeeLedgerEntry, 'id' | 'createdAt' | 'updat
 export async function createEmployee(input: { storeId: string; fullName: string; phone?: string; jobTitle?: string; startedOn?: string; notes?: string }): Promise<Employee> {
   const fullName = input.fullName.trim()
   if (!fullName) throw new Error('اكتب اسم الموظف أولاً.')
+  if (input.startedOn !== undefined && !isValidDateKey(input.startedOn)) throw new Error('تاريخ بدء عمل الموظف غير صالح.')
   const timestamp = nowIso()
   const employee: Employee = {
     id: id(), storeId: input.storeId, fullName,
@@ -149,7 +172,7 @@ export async function setEmployeeStatus(storeId: string, employeeId: string, sta
 
 export async function createPayTerm(input: Omit<EmployeePayTerm, 'id' | 'createdAt' | 'updatedAt'>): Promise<EmployeePayTerm> {
   if (!validMoney(input.amountYer) || !validQuantity(input.standardUnitsPerPeriod)) throw new Error('قيمة الأجر وعدد الوحدات يجب أن يكونا أعداداً صحيحة موجبة.')
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveFrom)) throw new Error('حدد تاريخ بدء سريان الاتفاق.')
+  if (!isValidDateKey(input.effectiveFrom)) throw new Error('حدد تاريخ بدء سريان الاتفاق.')
   if (input.frequency === 'daily' && input.standardUnitsPerPeriod !== 1) throw new Error('الأجر اليومي يُحسب على وحدة واحدة لكل يوم مسجل.')
   return db.transaction('rw', db.employees, db.employeePayTerms, db.employeeWorkEntries, async () => {
     const employee = await db.employees.get(input.employeeId)
@@ -181,7 +204,7 @@ export async function createPayTerm(input: Omit<EmployeePayTerm, 'id' | 'created
 }
 
 function isValidDateKey(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < '0001-01-01') return false
   const parsed = new Date(`${value}T00:00:00.000Z`)
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
 }
@@ -219,7 +242,7 @@ export async function closePayTerm(storeId: string, termId: string, effectiveTo:
 }
 
 export async function recordWork(input: { storeId: string; employeeId: string; payTermId: string; workDate: string; workUnit: EmployeeWorkUnit; quantity: number; note?: string }): Promise<EmployeeWorkEntry> {
-  if (!validQuantity(input.quantity) || !/^\d{4}-\d{2}-\d{2}$/.test(input.workDate)) throw new Error('أدخل تاريخاً وكمية عمل صحيحة.')
+  if (!validQuantity(input.quantity) || !isValidDateKey(input.workDate)) throw new Error('أدخل تاريخاً وكمية عمل صحيحة.')
   const [employee, term] = await Promise.all([db.employees.get(input.employeeId), db.employeePayTerms.get(input.payTermId)])
   if (!employee || employee.storeId !== input.storeId || employee.status !== 'active') throw new Error('الموظف غير نشط أو لا يتبع هذا المحل.')
   if (!term || term.storeId !== input.storeId || term.employeeId !== employee.id || term.workUnit !== input.workUnit || input.workDate < term.effectiveFrom || (term.effectiveTo && input.workDate > term.effectiveTo)) throw new Error('اتفاق الأجر لا يطابق الموظف أو وحدة العمل أو تاريخ العمل.')
@@ -230,7 +253,7 @@ export async function recordWork(input: { storeId: string; employeeId: string; p
 }
 
 export async function approveWork(storeId: string, workEntryId: string): Promise<EmployeeLedgerEntry> {
-  return db.transaction('rw', db.employees, db.employeePayTerms, db.employeeWorkEntries, db.employeeLedgerEntries, async () => {
+  return db.transaction('rw', [db.employees, db.employeePayTerms, db.employeeWorkEntries, db.employeeLedgerEntries, db.dayCloses], async () => {
     const work = await db.employeeWorkEntries.get(workEntryId)
     if (!work || work.storeId !== storeId || work.status !== 'draft') throw new Error('سجل العمل غير موجود أو سبق اعتماده.')
     const employee = await db.employees.get(work.employeeId)
@@ -238,17 +261,24 @@ export async function approveWork(storeId: string, workEntryId: string): Promise
     if (!employee || employee.storeId !== storeId || employee.status !== 'active' || !term || term.storeId !== storeId || term.employeeId !== employee.id || term.workUnit !== work.workUnit || work.workDate < term.effectiveFrom || (term.effectiveTo && work.workDate > term.effectiveTo)) throw new Error('تعذر التحقق من الموظف أو اتفاق الأجر أو تاريخ سريانه.')
     const existing = await db.employeeLedgerEntries.where('workEntryId').equals(work.id).first()
     if (existing) throw new Error('تم إنشاء استحقاق لهذا السجل مسبقاً.')
+    await assertEmployeePostingOpen(storeId, work.workDate)
     const amount = calculateEmployeeWage(term, work.quantity)
     if (!validMoney(amount) || !Number.isSafeInteger(amount)) throw new Error('نتيجة احتساب الأجر غير صالحة.')
     const ledger = makeLedger({ storeId, employeeId: employee.id, movementType: 'wage_accrual', amountYer: amount, payableDelta: amount, advanceBalanceDelta: 0, dateKey: work.workDate, periodStart: work.workDate, periodEnd: work.workDate, workEntryId: work.id, description: 'استحقاق عمل معتمد', reason: work.note, idempotencyKey: work.idempotencyKey })
+    summarizeEmployeeLedger([...await employeeLedgerRows(storeId, employee.id), ledger])
     await db.employeeLedgerEntries.add(ledger)
     await db.employeeWorkEntries.update(work.id, { status: 'approved', approvedAt: nowIso(), approvedBy: 'owner-local', updatedAt: nowIso() })
     return ledger
   })
 }
 
+async function assertEmployeePostingOpen(storeId: string, postingDate: string): Promise<void> {
+  if (!isValidDateKey(postingDate)) throw new Error('تاريخ حركة الموظف غير صالح.')
+  if (await isPostingDateClosed(storeId, postingDate)) throw new Error('تم إقفال هذا اليوم أو فترة لاحقة؛ لا يمكن تسجيل حركة للموظف')
+}
+
 async function postEmployeeCash(entry: EmployeeLedgerEntry, type: CashMovement['type'], direction: CashMovement['direction']) {
-  if (await isPostingDateClosed(entry.storeId,entry.dateKey)) throw new Error('تم إقفال هذا اليوم أو فترة لاحقة؛ لا يمكن تسجيل حركة نقدية للموظف')
+  await assertEmployeePostingOpen(entry.storeId, entry.dateKey)
   const cash = await db.cashAccounts.where('storeId').equals(entry.storeId).first()
   if (!cash) throw new Error('افتح الصندوق أولاً قبل تسجيل حركة نقدية.')
   if (!Number.isSafeInteger(cash.balance)) throw new Error('رصيد الصندوق غير صالح.')
@@ -261,6 +291,7 @@ async function postEmployeeCash(entry: EmployeeLedgerEntry, type: CashMovement['
 
 export async function postEmployeeMovement(input: { storeId: string; employeeId: string; movementType: Exclude<EmployeeMovementType, 'wage_accrual' | 'reversal'>; amountYer: number; dateKey: string; description: string; reason?: string; paymentChannel?: string; idempotencyKey?: string }): Promise<EmployeeLedgerEntry> {
   if (!validMoney(input.amountYer)) throw new Error('اكتب مبلغاً أكبر من صفر بالريال اليمني، بدون كسور.')
+  if (!isValidDateKey(input.dateKey)) throw new Error('تاريخ حركة الموظف غير صالح.')
   if (!input.description.trim()) throw new Error('اكتب ملاحظة عن العملية.')
   const idempotencyKey = input.idempotencyKey?.trim() || id()
   if (idempotencyKey.length > 160) throw new Error('مفتاح الحركة أطول من الحد المسموح.')
@@ -279,7 +310,9 @@ export async function postEmployeeMovement(input: { storeId: string; employeeId:
       if (!sameRequest) throw new Error('مفتاح الحركة مستخدم لبيانات مختلفة.')
       return duplicate
     }
-    const balance = await getEmployeeBalance(input.storeId, input.employeeId)
+    await assertEmployeePostingOpen(input.storeId, input.dateKey)
+    const rows = await employeeLedgerRows(input.storeId, input.employeeId)
+    const balance = summarizeEmployeeLedger(rows)
     let payableDelta = 0, advanceBalanceDelta = 0
     switch (input.movementType) {
       case 'bonus_accrual': payableDelta = input.amountYer; break
@@ -296,6 +329,7 @@ export async function postEmployeeMovement(input: { storeId: string; employeeId:
         payableDelta = -input.amountYer; advanceBalanceDelta = -input.amountYer; break
     }
     const ledger = makeLedger({ storeId: input.storeId, employeeId: input.employeeId, movementType: input.movementType, amountYer: input.amountYer, payableDelta, advanceBalanceDelta, dateKey: input.dateKey, description: input.description.trim(), ...(input.reason?.trim() ? { reason: input.reason.trim() } : {}), ...(input.paymentChannel ? { paymentChannel: input.paymentChannel } : {}), idempotencyKey })
+    summarizeEmployeeLedger([...rows, ledger])
     if (input.movementType === 'payment') await postEmployeeCash(ledger, 'employee_payment', 'out')
     if (input.movementType === 'advance_issued') await postEmployeeCash(ledger, 'employee_advance_issued', 'out')
     if (input.movementType === 'advance_repayment') await postEmployeeCash(ledger, 'employee_advance_repayment', 'in')
@@ -314,12 +348,15 @@ export async function reverseEmployeeMovement(storeId: string, employeeId: strin
       if (already.reason !== reason.trim()) throw new Error('سبق عكس هذه الحركة بسبب مختلف؛ لا يمكن تغيير سبب العكس.')
       return already
     }
-    const balance = await getEmployeeBalance(storeId, employeeId)
-    if (balance.payable - original.payableDelta < 0 || balance.advanceBalance - original.advanceBalanceDelta < 0) {
+    const rows = await employeeLedgerRows(storeId, employeeId)
+    const balance = summarizeEmployeeLedger(rows)
+    if (sumSafeIntegers([balance.payable, -original.payableDelta]) < 0 || sumSafeIntegers([balance.advanceBalance, -original.advanceBalanceDelta]) < 0) {
       throw new Error('لا يمكن عكس الحركة لأن ذلك سيجعل أحد الأرصدة سالباً؛ صحح الحركات المرتبطة أولاً.')
     }
     const timestamp = nowIso()
     const reversal = makeLedger({ storeId, employeeId, movementType: 'reversal', amountYer: original.amountYer, payableDelta: -original.payableDelta, advanceBalanceDelta: -original.advanceBalanceDelta, dateKey: dateKey(), relatedEntryId: original.id, reversalOfId: original.id, description: 'عكس حركة سابقة', reason: reason.trim(), idempotencyKey: id() })
+    await assertEmployeePostingOpen(storeId, reversal.dateKey)
+    summarizeEmployeeLedger([...rows, reversal])
     const originalCash = await db.cashMovements.where('referenceId').equals(original.id).filter(row => row.storeId === storeId && ['employee_payment', 'employee_advance_issued', 'employee_advance_repayment'].includes(row.type)).first()
     if (originalCash) await postEmployeeCash(reversal, 'employee_reversal', originalCash.direction === 'in' ? 'out' : 'in')
     await db.employeeLedgerEntries.add(reversal)
