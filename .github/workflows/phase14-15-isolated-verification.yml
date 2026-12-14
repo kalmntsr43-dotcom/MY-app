@@ -6,6 +6,7 @@ on:
     branches:
       - master
     paths:
+      - 'docs/PERF10-ACCEPTANCE.md'
       - 'supabase/migrations/**'
       - 'scripts/phase14/**'
       - 'scripts/phase15/**'

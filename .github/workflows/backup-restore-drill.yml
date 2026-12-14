@@ -3,6 +3,7 @@ on:
   push:
     branches: [master]
     paths:
+      - 'docs/PERF10-ACCEPTANCE.md'
       - 'scripts/cloud-backup*.sh'
       - 'ops/backup/**'
       - '.github/workflows/backup-restore-drill.yml'
