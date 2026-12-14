@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { PagedItems } from '../../components/PagedItems'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Activity,
@@ -185,25 +186,35 @@ export function Dashboard({ w }: { w: Workspace }) {
 export function PharmacyReports({ w }: { w: Workspace }) {
   const [advanced, toggle] = useReportDetails(w.store.id)
   const expiryDays = useExpiryNoticeDays(w.store.id)
-  const totals = new Map<string, { quantity: number; amount: number }>()
-  for (const p of w.products) if (p.category === 'دواء') totals.set(p.id, { quantity: 0, amount: 0 })
-  for (const s of w.sales)
-    for (const l of s.lines) {
-      const row = totals.get(l.productId)
-      if (row) {
-        row.quantity += l.quantity
-        row.amount += l.lineTotal
-      }
+  const byId = useMemo(() => new Map(w.products.map(p => [p.id, p])), [w.products])
+  const purchasesBySupplier = useMemo(() => {
+    const amounts = new Map<string, number>()
+    for (const p of w.purchases) {
+      if (p.supplierId !== undefined) amounts.set(p.supplierId, (amounts.get(p.supplierId) ?? 0) + p.total)
     }
-  for (const s of w.returns)
-    for (const l of s.lines) {
-      const row = totals.get(l.productId)
-      if (row) {
-        row.quantity -= l.quantity
-        row.amount -= l.amount
+    return amounts
+  }, [w.purchases])
+  const ranking = useMemo(() => {
+    const totals = new Map<string, { quantity: number; amount: number }>()
+    for (const p of w.products) if (p.category === 'دواء') totals.set(p.id, { quantity: 0, amount: 0 })
+    for (const s of w.sales)
+      for (const l of s.lines) {
+        const row = totals.get(l.productId)
+        if (row) {
+          row.quantity += l.quantity
+          row.amount += l.lineTotal
+        }
       }
-    }
-  const ranking = [...totals].sort((a, b) => b[1].quantity - a[1].quantity)
+    for (const s of w.returns)
+      for (const l of s.lines) {
+        const row = totals.get(l.productId)
+        if (row) {
+          row.quantity -= l.quantity
+          row.amount -= l.amount
+        }
+      }
+    return [...totals].sort((a, b) => b[1].quantity - a[1].quantity)
+  }, [w.products, w.sales, w.returns])
   return (
     <>
       <section className="ph-panel ph-report-summary">
@@ -223,31 +234,31 @@ export function PharmacyReports({ w }: { w: Workspace }) {
           <div><small>صافي مبيعات الأدوية · كامل السجل المحلي</small><b>{money(ranking.reduce((sum, [, row]) => sum + row.amount, 0))}</b></div>
           <div><small>خسائر إتلاف اليوم</small><b>{money(w.stats!.damage)}</b></div>
         </div>
-        {(advanced ? ranking : ranking.filter((_, i) => i === 0 || i === ranking.length - 1)).map(
-          ([id, row]) => (
+        <PagedItems key={String(advanced)} items={advanced ? ranking : ranking.filter((_, i) => i === 0 || i === ranking.length - 1)}>
+          {([id, row]) => (
             <div key={id} className="ph-row">
               <span>
                 {id === ranking[0][0] ? 'الأكثر حركة · ' : id === ranking.at(-1)![0] ? 'الأقل حركة · ' : ''}
-                {title(w.products.find((p) => p.id === id))}
+                {title(byId.get(id))}
               </span>
               <span>
                 {row.quantity} وحدة · {money(row.amount)}
               </span>
             </div>
-          ),
-        )}
+          )}
+        </PagedItems>
         {advanced && (
           <>
             <h3>توريدات الموردين وأرصدتهم</h3>
-            {w.suppliers.map((s) => (
+            <PagedItems items={w.suppliers}>{s => (
               <div key={s.id} className="ph-row">
                 <span>{s.name}</span>
                 <span>
-                  {money(w.purchases.filter((p) => p.supplierId === s.id).reduce((a, p) => a + p.total, 0))} ·
+                  {money(purchasesBySupplier.get(s.id) ?? 0)} ·
                   الرصيد {money(s.balance)}
                 </span>
               </div>
-            ))}
+            )}</PagedItems>
           </>
         )}
       </section>

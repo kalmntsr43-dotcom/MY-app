@@ -12,8 +12,7 @@ export async function localData(store: Store, today: string) {
       db.products
         .where('storeId')
         .equals(id)
-        .filter((p) => !p.archived && p.attributes?.pharmacy === '1')
-        .toArray(),
+        .toArray().then(rows => rows.filter(p => !p.archived && p.attributes?.pharmacy === '1')),
       db.customers.where('storeId').equals(id).toArray(),
       manager ? db.suppliers.where('storeId').equals(id).toArray() : [],
       manager
@@ -55,7 +54,7 @@ export function title(p?: Product) {
   return [p?.name, p?.attributes?.strength, p?.attributes?.form].filter(Boolean).join(' · ')
 }
 export const statusNames = { active: 'متاحة', held: 'محجوزة', recalled: 'مسحوبة', damaged: 'تالفة' }
-export function inventory(w: Workspace) {
+export function inventory(w: Pick<Workspace, 'products' | 'snapshot' | 'today'>) {
   const lots = w.snapshot?.lots || []
   const available = new Map<string, number>()
   for (const l of lots)

@@ -84,6 +84,7 @@ jobs:
           node tests/browser/visual-audit.mjs
           node tests/browser/visual-motion.mjs
           node tests/browser/stage4-performance.mjs
+          node tests/browser/pharmacy.mjs
       - name: Preserve isolated design baseline
         if: always()
         uses: actions/upload-artifact@v6

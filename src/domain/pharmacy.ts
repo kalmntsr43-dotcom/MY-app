@@ -123,12 +123,28 @@ export function identity(p: Identity) {
     ),
   )
 }
-export function matches(p: Product, query: string) {
+function searchText(p: Product) {
   const a = p.attributes
   return [p.name, p.barcode, a?.strength, a?.scientific, a?.maker, a?.ingredient, a?.form]
     .join(' ')
     .toLowerCase()
-    .includes(query.trim().toLowerCase())
+}
+
+export function matches(p: Product, query: string) {
+  return searchText(p).includes(query.trim().toLowerCase())
+}
+
+export function pharmacySearch(products: readonly Product[]) {
+  const index = products.map(product => ({ product, text: searchText(product) }))
+  return (query: string, limit = Infinity) => {
+    const needle = query.trim().toLowerCase()
+    const found: Product[] = []
+    for (const { product, text } of index) {
+      if (found.length >= limit) break
+      if (text.includes(needle)) found.push(product)
+    }
+    return found
+  }
 }
 // Accept only exact calendar dates, not Date.parse's normalized invalid dates.
 function calendarDay(value: string): number {

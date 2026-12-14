@@ -1,7 +1,7 @@
 import { InvoiceImport, type ImportedDraft } from '../purchases/InvoiceImport'
 import { normalizeSupplierInvoiceReference } from '../purchases/invoiceImport'
 import { useSaleLayout } from '../../components/saleLayoutPreference'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Plus, Search, ShoppingBag, X } from 'lucide-react'
 import { createCustomer, createSupplier } from '../../domain/contacts'
@@ -10,7 +10,7 @@ import {
   allocate,
   decodeScan,
   eligible,
-  matches,
+  pharmacySearch,
   multiply,
   positive,
   units,
@@ -42,9 +42,10 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
   const [party, setParty] = useState('')
   const [name, setName] = useState('')
   const [adding, setAdding] = useState(false)
-  const { lots, available } = inventory(w)
-  const byId = new Map(w.products.map((p) => [p.id, p]))
-  const byLot = new Map(lots.map((l) => [l.id, l]))
+  const { products, today, snapshot } = w
+  const { lots, available } = useMemo(() => inventory({ products, today, snapshot }), [products, today, snapshot])
+  const byId = useMemo(() => new Map(products.map(p => [p.id, p])), [products])
+  const byLot = useMemo(() => new Map(lots.map(l => [l.id, l])), [lots])
   const cartValid =
     buy ||
     cart.every(
@@ -56,7 +57,8 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
         }),
     )
   const parties = buy ? w.suppliers : w.customers
-  const found = w.products.filter((p) => matches(p, query)).slice(0, 40)
+  const search = useMemo(() => pharmacySearch(products), [products])
+  const found = useMemo(() => search(query, 40), [search, query])
   const product = selected && (byId.get(selected.id) || selected)
   const choices = product ? units(product.attributes || {}) : []
   const total = sumSafeIntegers(cart.map((l) => l.price * l.factor * l.quantity))
@@ -83,13 +85,16 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
     choose(p, code)
     setQuery(code.barcode)
   }
-  const remaining = lots.map((l) => ({ ...l }))
-  const remainingById = new Map(remaining.map((l) => [l.id, l]))
-  for (const row of cart)
-    for (const pick of row.picks || []) {
-      const l = remainingById.get(pick.lot)
-      if (l) l.quantity -= pick.quantity
-    }
+  const remaining = useMemo(() => {
+    const copies = lots.map((l) => ({ ...l }))
+    const copiesById = new Map(copies.map((l) => [l.id, l]))
+    for (const row of cart)
+      for (const pick of row.picks || []) {
+        const l = copiesById.get(pick.lot)
+        if (l) l.quantity -= pick.quantity
+      }
+    return copies
+  }, [cart, lots])
   function prepare(): Line {
     if (!product) throw new Error('اختر الصنف')
     const q = positive(quantity)

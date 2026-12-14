@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { PagedItems } from '../../components/PagedItems'
+import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Link } from 'react-router-dom'
 import { CalendarClock, ShieldCheck } from 'lucide-react'
@@ -115,8 +116,10 @@ export function Lots({ w }: { w: Workspace }) {
   const [params, setParams] = useSearchParams()
   const [query, set] = useState('')
   const key = params.get('filter') || 'all'
-  const { lots, low, risk, available } = inventory(w)
-  const byId = new Map(w.products.map((p) => [p.id, p]))
+  const { products, today, snapshot } = w
+  const { lots, low, risk, available } = useMemo(() => inventory({ products, today, snapshot }), [products, today, snapshot])
+  const byId = useMemo(() => new Map(products.map(p => [p.id, p])), [products])
+  const suppliers = useMemo(() => new Map(w.suppliers.map(s => [s.id, s])), [w.suppliers])
   const shown = lots.filter((l) => {
     const p = byId.get(l.productId)
     return (
@@ -161,9 +164,7 @@ export function Lots({ w }: { w: Workspace }) {
         placeholder="الصنف أو رقم التشغيلة"
       />
       {key === 'low'
-        ? low
-            .filter((p) => matches(p, query))
-            .map((p) => (
+        ? <PagedItems key={JSON.stringify([key, query])} items={low.filter(p => matches(p, query))}>{p => (
               <div className="ph-row" key={p.id}>
                 {title(p)}
                 <span>
@@ -173,8 +174,8 @@ export function Lots({ w }: { w: Workspace }) {
                   توريد
                 </Link>
               </div>
-            ))
-        : shown.map((l) => {
+            )}</PagedItems>
+        : <PagedItems key={JSON.stringify([key, query])} items={shown}>{l => {
             const p = byId.get(l.productId)
             const left = days(l.expires, w.today)
             return (
@@ -191,7 +192,7 @@ export function Lots({ w }: { w: Workspace }) {
                   </span>
                 </summary>
                 <p>
-                  المورد {w.suppliers.find((s) => s.id === l.supplierId)?.name} · فاتورة {l.invoice} · تكلفة
+                  المورد {(l.supplierId ? suppliers.get(l.supplierId) : undefined)?.name} · فاتورة {l.invoice} · تكلفة
                   الوحدة {formatMoney(l.cost!)} · الإنتاج {l.made || 'غير مسجّل'} · الموقع{' '}
                   {l.location || p?.attributes?.shelf || 'غير محدد'}
                 </p>
@@ -204,7 +205,7 @@ export function Lots({ w }: { w: Workspace }) {
                 {l.status !== 'damaged' && <Adjustment w={w} lot={l} />}
               </details>
             )
-          })}
+          }}</PagedItems>}
       {key !== 'low' && !shown.length && (
         <p>{w.snapshot ? 'لا توجد تشغيلات مطابقة.' : 'اتصل بالخادم لعرض التشغيلات.'}</p>
       )}
@@ -214,11 +215,12 @@ export function Lots({ w }: { w: Workspace }) {
 
 export function Returns({ w }: { w: Workspace }) {
   const [q, set] = useState('')
-  const lots = new Map(w.snapshot?.lots.map((l) => [l.id, l]))
+  const lots = useMemo(() => new Map(w.snapshot?.lots.map(l => [l.id, l])), [w.snapshot])
+  const products = useMemo(() => new Map(w.products.map(p => [p.id, p])), [w.products])
   const entries = w.snapshot?.allocations.filter(
     (a) =>
       a.returned < a.quantity &&
-      [a.sale, lots.get(a.lot)?.number, title(w.products.find((p) => p.id === lots.get(a.lot)?.productId))]
+      [a.sale, lots.get(a.lot)?.number, title(products.get(lots.get(a.lot)?.productId ?? ''))]
         .join(' ')
         .toLowerCase()
         .includes(q.toLowerCase()),
@@ -241,13 +243,13 @@ export function Returns({ w }: { w: Workspace }) {
         value={q}
         onChange={(e) => set(e.target.value)}
       />
-      {entries?.map((a) => {
+      <PagedItems key={q} items={entries ?? []}>{a => {
         const l = lots.get(a.lot)
         if (!l) return null
         return (
           <details key={a.line}>
             <summary>
-              {title(w.products.find((p) => p.id === l.productId))} · {l.number} · فاتورة {a.sale.slice(0, 8)}
+              {title(products.get(l.productId))} · {l.number} · فاتورة {a.sale.slice(0, 8)}
             </summary>
             <p>
               المتبقي {a.quantity - a.returned} وحدة أساسية · {a.label} × {a.factor} · {a.serial}
@@ -255,7 +257,7 @@ export function Returns({ w }: { w: Workspace }) {
             <Adjustment w={w} lot={l} sale={a} />
           </details>
         )
-      })}
+      }}</PagedItems>
       {!entries?.length && <p>لا توجد أسطر قابلة للاسترجاع ضمن البيانات المعروضة.</p>}
     </section>
   )

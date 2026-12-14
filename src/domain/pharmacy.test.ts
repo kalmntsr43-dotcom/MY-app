@@ -13,6 +13,7 @@ import {
   definition,
   identity,
   matches,
+  pharmacySearch,
   multiply,
   units,
   type Definition,
@@ -179,6 +180,18 @@ describe('Pharmacy catalog and dispensing', () => {
     }
     for (const q of ['اختبار', 'sci', 'ing', 'test', 'mak', 'str']) expect(matches(item, q)).toBe(true)
     expect(identity(item)).not.toBe(identity(p))
+  })
+  it('keeps all pharmacy fields, phrase boundaries, order and the 40-row invoice limit on large catalogs', () => {
+    const products = Array.from({length:10000}, (_,i) => ({
+      ...p, id:String(i), barcode:'RX'+i, attributes:{...p.attributes, strength:'20MG', ingredient:'دواء'},
+    }))
+    const indexed = pharmacySearch(products)
+    for (const query of ['', ' اختبار ', 'rx9999 20mg', 'دواء', 'لا يوجد']) {
+      const expected = products.filter(product => matches(product, query))
+      expect(indexed(query).map(row => row.id)).toEqual(expected.map(row => row.id))
+      expect(indexed(query, 40)).toEqual(expected.slice(0, 40))
+    }
+    expect(indexed('RX9999 20mg')[0]).toBe(products[9999])
   })
   it('requires unambiguous headers and protects leading zeros', () => {
     expect(

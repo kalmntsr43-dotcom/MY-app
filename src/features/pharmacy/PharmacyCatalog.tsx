@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { FileSpreadsheet, Plus, Search } from 'lucide-react'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import {
   categories,
   columns,
   decodeScan,
-  matches,
+  pharmacySearch,
   rules,
   units,
   type Definition,
@@ -211,7 +211,8 @@ function Import({ w }: { w: Workspace }) {
 
 export function Catalog({ w }: { w: Workspace }) {
   const [query, set] = useState('')
-  const found = w.products.filter((p) => matches(p, query))
+  const search = useMemo(() => pharmacySearch(w.products), [w.products])
+  const found = useMemo(() => search(query), [search, query])
   return (
     <div className="ph-split">
       <div className="ph-stack">
