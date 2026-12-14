@@ -19,7 +19,7 @@ import type { Customer, Product, ProductVariant, Sale, SaleQuantityUnit, Store, 
 import { cartGrossSubtotal, cartSubtotal, estimateCartCost, percentageDiscount, savedSaleProfit, unitQuantity, type CartLine } from './cart'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import { findProductBarcodeMatches } from './barcodeLookup'
-import { filterPosProducts } from './posSearch'
+import { createPosProductSearch } from './posSearch'
 import { normalizeYemenPhone } from '../../domain/phone'
 import { createArabicReceiptPdf, sharePdfViaSystem, sharePdfViaWhatsApp } from '../../domain/pdfShare'
 import { buildReceiptPrintCss, getPrintPreferences, receiptFooter, defaultReceiptFooter, receiptContactLines, receiptLogo } from '../../domain/printPreferences'
@@ -236,7 +236,8 @@ function ScopedQuickSaleScreen({ store }: Props) {
     }
   }
 
-  const filtered = useMemo(() => filterPosProducts(products, search), [products, search])
+  const searchCatalog = useMemo(() => createPosProductSearch(products), [products])
+  const filtered = useMemo(() => searchCatalog(search), [searchCatalog, search])
 
   const parsedDiscount = (() => {
     try { return parseIntegerAmount(discount || '0') } catch { return null }
