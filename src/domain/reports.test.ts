@@ -713,3 +713,33 @@ it('DB01: explicitly verified legacy opening debt is reconstructible without inv
  await db.debts.update('debt',{isOpeningDebt:false})
  expect(await buildStoreReport('s1','custom',new Date(),{start:'2026-12-05',end:'2026-12-05'})).toMatchObject({periodClosingCustomerDebt:null})
 })
+
+it('FIN03-011 calculates the requested payroll period without summing unrelated lifetime balances', async () => {
+  const base={storeId:'s1',createdAt:'2026-12-01T00:00:00Z',updatedAt:'2026-12-01T00:00:00Z',movementType:'bonus_accrual' as const,advanceBalanceDelta:0,description:'fixture'}
+  const max=Number.MAX_SAFE_INTEGER
+  await db.employeeLedgerEntries.bulkPut([
+    {...base,id:'old-a',employeeId:'a',dateKey:'2026-12-01',amountYer:max,payableDelta:max,idempotencyKey:'old-a'},
+    {...base,id:'old-b',employeeId:'b',dateKey:'2026-12-01',amountYer:max,payableDelta:max,idempotencyKey:'old-b'},
+    {...base,id:'today-c',employeeId:'c',dateKey:'2026-12-10',amountYer:75,payableDelta:75,idempotencyKey:'today-c'},
+  ])
+  const report=await buildStoreReport('s1','custom',new Date(),{start:'2026-12-10',end:'2026-12-10'},'local')
+  expect(report).toMatchObject({payrollExpense:75,profitAfterPayroll:-75})
+  expect(report.payrollByEmployee).toHaveLength(1)
+  expect(report.payrollByEmployee?.[0]).toMatchObject({employeeId:'c',earned:75,payrollExpense:75})
+  await expect(buildStoreReport('s1','custom',new Date(),{start:'2026-12-01',end:'2026-12-10'},'local')).rejects.toThrow('الحد الحسابي الآمن')
+})
+
+it('FIN03-011 payroll report signed totals are independent of primary-key order',async()=>{
+  const base={storeId:'s1',employeeId:'a',createdAt:'2026-12-10T00:00:00Z',updatedAt:'2026-12-10T00:00:00Z',dateKey:'2026-12-10',advanceBalanceDelta:0,description:'fixture'}
+  const max=Number.MAX_SAFE_INTEGER
+  await db.employeeLedgerEntries.bulkPut([
+    {...base,id:'a',movementType:'bonus_accrual',amountYer:max,payableDelta:max,idempotencyKey:'a'},
+    {...base,id:'b',movementType:'bonus_accrual',amountYer:2,payableDelta:2,idempotencyKey:'b'},
+    {...base,id:'c',movementType:'reversal',amountYer:2,payableDelta:-2,reversalOfId:'b',reason:'correction',idempotencyKey:'c'},
+  ])
+  const report=await buildStoreReport('s1','custom',new Date(),{start:'2026-12-10',end:'2026-12-10'},'local')
+  expect(report.payrollExpense).toBe(max)
+  expect(report.profitAfterPayroll).toBe(-max)
+  expect(report.payrollByEmployee?.[0]).toMatchObject({earned:max,payrollExpense:max,movementCount:3})
+  expect(await db.employeeLedgerEntries.count()).toBe(3)
+})
