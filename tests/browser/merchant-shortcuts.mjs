@@ -113,8 +113,16 @@ try {
   await openSettings('المزامنة والاتصال')
   await page.locator('.settings-status-grid').waitFor()
   await page.waitForFunction(()=>[...document.querySelectorAll('.settings-status-grid dd')].slice(2).every(el=>el.textContent!=='—'))
-  const actualQueue=await page.evaluate(async()=>{const {getSyncQueueSummary}=await import('/src/data/syncOutbox.ts');return getSyncQueueSummary('stage3-browser')})
-  assert.deepEqual(await page.locator('.settings-status-grid dd').allTextContents().then(v=>v.slice(2)),[actualQueue.pending,actualQueue.processing,actualQueue.conflict,actualQueue.total].map(String))
+  const actualSync=await page.evaluate(async()=>{
+    const {getSyncQueueSummary}=await import('/src/data/syncOutbox.ts')
+    const {db}=await import('/src/data/db.ts')
+    const storeId='stage3-browser'
+    return {queue:await getSyncQueueSummary(storeId),intents:await db.operationIntents.where('storeId').equals(storeId).count()}
+  })
+  const actualQueue=actualSync.queue
+  assert.deepEqual(await page.locator('.settings-status-grid dd').allTextContents().then(v=>v.slice(2)),[actualQueue.pending,actualQueue.processing,actualQueue.conflict,actualQueue.total,actualSync.intents].map(String))
+  const riskWarning=page.getByText('قد تفقد ما لم يصل إلى الخادم',{exact:false})
+  assert.equal(await riskWarning.isVisible(),actualQueue.total>0||actualSync.intents>0,'Unresolved local work must show the device-loss warning')
   await allSettings()
   await page.getByRole('button',{name:'لون زمردي',exact:true}).tap()
   assert.equal(await page.evaluate(()=>document.documentElement.dataset.palette),'emerald')
