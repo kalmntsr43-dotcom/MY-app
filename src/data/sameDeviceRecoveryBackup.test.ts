@@ -111,6 +111,48 @@ describe('استعادة النسخة على الجهاز نفسه', () => {
     expect(sale.lines[0].productId).toBe('historical-product')
   })
 
+  it('SYNC07 refuses duplicate pending operation keys for the same store without removing either record', async () => {
+    await seedStore()
+    const backup = await createSameDeviceRecoveryBackup(deviceId)
+    const event = {
+      id: 'duplicate-event-a', storeId: 'store-1', eventType: 'customer.created' as const,
+      idempotencyKey: 'same-store-key', payload: { customer: { id: 'customer-a' } },
+      status: 'pending' as const, attempts: 0, nextAttemptAt: timestamp,
+      createdAt: timestamp, updatedAt: timestamp,
+    }
+    const second = { ...event, id: 'duplicate-event-b', payload: { customer: { id: 'customer-b' } } }
+    const ambiguous = { ...backup, tables: { ...backup.tables, syncOutbox: [event, second] } }
+    expect((await validateSameDeviceRecoveryBackup(ambiguous, deviceId)).message).toContain('مفتاح مزامنة مكرر')
+    await expect(restoreSameDeviceRecoveryBackup(ambiguous, deviceId)).rejects.toThrow('مفتاح مزامنة مكرر')
+    expect(await db.syncOutbox.count()).toBe(0)
+    await db.syncOutbox.bulkAdd([event, second])
+    await expect(createSameDeviceRecoveryBackup(deviceId)).rejects.toThrow('مفتاح مزامنة مكرر')
+    expect(await db.syncOutbox.get(event.id)).toEqual(event)
+    expect(await db.syncOutbox.get(second.id)).toEqual(second)
+  })
+
+  it('SYNC07 permits the same pending operation key in two independent stores', async () => {
+    await seedStore()
+    await db.stores.put({
+      id: 'store-2', storeId: 'store-2', createdAt: timestamp, updatedAt: timestamp,
+      name: 'محل مستقل', activity: 'grocery', role: 'owner', preventNegativeStock: true,
+    })
+    const event = {
+      id: 'event-a', storeId: 'store-1', eventType: 'customer.created' as const,
+      idempotencyKey: 'independent-store-key', payload: { customer: { id: 'customer-a' } },
+      status: 'pending' as const, attempts: 0, nextAttemptAt: timestamp,
+      createdAt: timestamp, updatedAt: timestamp,
+    }
+    const second = { ...event, id: 'event-b', storeId: 'store-2' }
+    await db.syncOutbox.bulkAdd([event, second])
+    const backup = await createSameDeviceRecoveryBackup(deviceId)
+    expect((await validateSameDeviceRecoveryBackup(backup, deviceId)).valid).toBe(true)
+    await db.syncOutbox.clear()
+    await restoreSameDeviceRecoveryBackup(backup, deviceId)
+    expect(await db.syncOutbox.get(event.id)).toEqual(event)
+    expect(await db.syncOutbox.get(second.id)).toEqual(second)
+  })
+
   it('ينشئ نسخة تشمل الجداول الثلاثين وبصمة سلامة', async () => {
     await seedStore()
     const backup = await createSameDeviceRecoveryBackup(deviceId)
