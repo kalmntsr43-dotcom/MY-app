@@ -1,5 +1,6 @@
 import type { buildStoreReport } from '../../domain/reports'
-import type { Store } from '../../domain/types'
+import { subtractSafeIntegers } from '../../domain/money'
+import type { StockMovement, Store } from '../../domain/types'
 
 export type ReportData = Awaited<ReturnType<typeof buildStoreReport>>
 type CsvCell = string | number
@@ -13,6 +14,15 @@ function safeText(value: string): string {
 function encodeCell(value: CsvCell): string {
   const text = typeof value === 'string' ? safeText(value) : String(value)
   return '"' + text.replace(/"/g, '""') + '"'
+}
+
+function stockMovementDetails(byType: Record<StockMovement['type'], number>): string {
+  return [
+    'افتتاح: ' + byType.opening, 'شراء: ' + byType.purchase, 'بيع: ' + byType.sale,
+    'مرتجع بيع: ' + byType.sale_return, 'مرتجع شراء: ' + byType.purchase_return,
+    'تالف: ' + byType.damage, 'جرد: ' + byType.count,
+    'إلغاء بيع: ' + byType.sale_cancel, 'إلغاء شراء: ' + byType.purchase_cancel,
+  ].join('؛ ')
 }
 
 export function buildReportCsv(report: ReportData, activity?: Store['activity']): string {
@@ -89,16 +99,16 @@ export function buildReportCsv(report: ReportData, activity?: Store['activity'])
     }
   }
   for (const item of report.dailyTrend) {
-    rows.push(['الاتجاه الزمني', item.label, item.start + ' — ' + item.end, item.invoiceCount, item.netSales, item.costOfGoods, report.profitAvailable && item.profitAvailable ? item.profit : 'غير متاح',
+    rows.push(['الاتجاه الزمني', item.label, item.start + ' — ' + item.end, item.invoiceCount, item.netSales, subtractSafeIntegers(item.costOfGoods, item.returnedCost, 'صافي تكلفة المخطط غير صالحة'), report.profitAvailable && item.profitAvailable ? item.profit : 'غير متاح',
       (activity === 'restaurant' ? 'صافي مبيعات المطعم: ' + item.restaurantNetSales + '؛ ' : '') + 'مصروفات: ' + item.expenses + '؛ صافي المشتريات: ' + item.netPurchaseAmount])
   }
   for (const item of report.stockMovementAnalysis) {
     rows.push(['حركة المخزون', item.productName, '', item.movementCount, item.quantityChange, item.costImpact, '',
-      'شراء: ' + item.byType.purchase + '؛ بيع: ' + item.byType.sale + '؛ مرتجع بيع: ' + item.byType.sale_return + '؛ تالف: ' + item.byType.damage + '؛ جرد: ' + item.byType.count])
+      stockMovementDetails(item.byType)])
   }
   for (const item of report.variantStockMovementAnalysis) {
     rows.push(['حركة خيارات المخزون', item.productName, item.variantLabel, item.movementCount, item.quantityChange, item.costImpact, '',
-      'شراء: ' + item.byType.purchase + '؛ بيع: ' + item.byType.sale + '؛ مرتجع بيع: ' + item.byType.sale_return + '؛ مرتجع شراء: ' + item.byType.purchase_return + '؛ تالف: ' + item.byType.damage + '؛ جرد: ' + item.byType.count])
+      stockMovementDetails(item.byType)])
   }
   if (report.payrollByEmployee !== null) {
     for (const item of report.payrollByEmployee) {
