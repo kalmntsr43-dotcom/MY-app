@@ -12,6 +12,7 @@ import {
 } from "./accessGuard";
 
 import type { OfflineLease } from "./data/offlineLease";
+import { createWarmOfflineGrant, validWarmOfflineGrant, type WarmOfflineGrant } from "./data/warmOfflineAccess";
 import { clearOfflineLease, issueOfflineLease, readOfflineLease } from "./data/offlineLeaseRuntime";
 import { isLegacyOwnerDatabase, verifyOnlineWorkspaceDatabase } from "./data/workspaceDatabaseScope";
 
@@ -65,6 +66,7 @@ export default function App() {
   const [anonymousUser,setAnonymousUser]=useState(false);
   const currentUserId = useRef<string | null>(null);
   const accessGeneration=useRef(0);
+  const warmGrant=useRef<WarmOfflineGrant|null>(null);
   const activationLock=useRef(false);
   const [authError, setAuthError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -91,6 +93,7 @@ export default function App() {
           const nextUserId = session?.user.id ?? null;
           const actorChanged = currentUserId.current !== nextUserId;
           if (actorChanged || event === "SIGNED_OUT" || event === "PASSWORD_RECOVERY") {
+            warmGrant.current=null;
             recoveryGeneration.current += 1;
             recoveryLock.current = false;
             recoveryActor.current = event === "PASSWORD_RECOVERY" ? nextUserId : null;
@@ -178,6 +181,7 @@ export default function App() {
     }
     const userId = sessionUserId;
     const generation=++accessGeneration.current;
+    warmGrant.current=null;
     let active = true;
     const stillCurrent = () => active && currentUserId.current === userId && accessGeneration.current===generation;
     setAccess(null);
@@ -198,11 +202,15 @@ export default function App() {
         // fallback for a denial or an error returned while online.
         const state = await getAppAccess(userId);
         if (!stillCurrent()) return;
+        if (!navigator.onLine) throw new Error("offline_access_recheck_required");
         if(state.isAllowed){
           const scope=await verifyOnlineWorkspaceDatabase(userId,stillCurrent);
           if(!stillCurrent()||!scope.ready)return;
-          if(scope.legacyOwner)void issueOfflineLease(userId,stillCurrent);
-          else clearOfflineLease();
+          if(!navigator.onLine)throw new Error("offline_access_recheck_required");
+          if(scope.legacyOwner){
+            warmGrant.current=createWarmOfflineGrant(userId,state,Date.now(),performance.now());
+            void issueOfflineLease(userId,stillCurrent);
+          }else clearOfflineLease();
         }else clearOfflineLease();
         setAccess(state);
         setVerifiedUserId(userId);
@@ -252,6 +260,38 @@ export default function App() {
   // Revalidate an already-open online account without remounting healthy
   // workspaces every 30 seconds. Signed offline behavior remains Stage 5.
   const onlineAllowed=access?.isAllowed===true;
+  // An existing owner workspace may keep its in-memory draft during a network
+  // interruption, but not indefinitely and not in a staff-scoped database.
+  useEffect(()=>{
+    if(!authenticated||recovering||!sessionUserId||!onlineAllowed)return;
+    let locked=false;
+    const check=()=>{
+      if(locked||navigator.onLine)return;
+      if(isLegacyOwnerDatabase()&&validWarmOfflineGrant(warmGrant.current,sessionUserId,Date.now(),performance.now()))return;
+      locked=true;
+      accessGeneration.current+=1;
+      activationLock.current=false;
+      setActivationBusy(false);
+      warmGrant.current=null;
+      clearOfflineLease();
+      setAccess(null);
+      setOfflineLease(null);
+      setLoading(false);
+      setErrorMessage("انتهت أو تعذرت صلاحية الجلسة المحلية. بياناتك المحفوظة باقية؛ اتصل بالإنترنت للتحقق من الحساب.");
+    };
+    window.addEventListener("offline",check);
+    window.addEventListener("focus",check);
+    document.addEventListener("visibilitychange",check);
+    const timer=window.setInterval(check,1000);
+    check();
+    return()=>{
+      window.removeEventListener("offline",check);
+      window.removeEventListener("focus",check);
+      document.removeEventListener("visibilitychange",check);
+      window.clearInterval(timer);
+    };
+  },[authenticated,recovering,sessionUserId,onlineAllowed]);
+
   useEffect(()=>{
     if(!authenticated||recovering||!sessionUserId||!onlineAllowed||loading||activationBusy||offlineLease)return;
     const userId=sessionUserId;
@@ -265,10 +305,12 @@ export default function App() {
       try{
         const state=await getAppAccess(userId);
         if(!current()||!navigator.onLine)return;
+        warmGrant.current=isLegacyOwnerDatabase()?createWarmOfflineGrant(userId,state,Date.now(),performance.now()):null;
         if(!state.isAllowed)clearOfflineLease();
         setAccess(state);
       }catch(error){
         if(current()&&navigator.onLine){
+          warmGrant.current=null;
           clearOfflineLease();
           setAccess(null);
           setErrorMessage(getErrorMessage(error));
@@ -284,6 +326,7 @@ export default function App() {
 
   async function signOut() {
     const expectedUserId = currentUserId.current;
+    warmGrant.current=null;
     clearOfflineLease();
     setOfflineLease(null);
     try {
@@ -324,9 +367,12 @@ export default function App() {
         if(state.isAllowed){
           const scope=await verifyOnlineWorkspaceDatabase(userId,stillCurrent);
           if(!stillCurrent()||!scope.ready)return;
-          if(scope.legacyOwner)void issueOfflineLease(userId,stillCurrent);
-          else clearOfflineLease();
-        }else clearOfflineLease();
+          if(!navigator.onLine)throw new Error("offline_access_recheck_required");
+          if(scope.legacyOwner){
+            warmGrant.current=createWarmOfflineGrant(userId,state,Date.now(),performance.now());
+            void issueOfflineLease(userId,stillCurrent);
+          }else {warmGrant.current=null;clearOfflineLease();}
+        }else {warmGrant.current=null;clearOfflineLease();}
         setVerifiedUserId(userId);
         setAccess(state);
         setActivationCode("");
