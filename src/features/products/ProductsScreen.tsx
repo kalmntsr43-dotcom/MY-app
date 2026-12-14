@@ -721,7 +721,7 @@ export function ProductsScreen({ store }: Props) {
                         {product.cartonBarcode ? ` · باركود الكرتون: ${product.cartonBarcode}` : ''}
                       </p>
                     )}
-                    {!product.archived && (product.quantity <= 0 || (overviewReady && stockOverview.lowIds.has(product.id))) && <p className="mt-1 text-sm font-bold text-notice-700">{product.quantity <= 0 ? 'نفد المخزون' : 'تنبيه نقص المخزون'}</p>}
+                    {!product.archived && overviewReady && (stockOverview.outIds.has(product.id) || stockOverview.lowIds.has(product.id)) && <p className="mt-1 text-sm font-bold text-notice-700">{stockOverview.outIds.has(product.id) ? 'نفد المخزون' : 'تنبيه نقص المخزون'}</p>}
                   </div>
                   <div className="catalog-actions">
                     <button type="button" className="ui-button ui-button-secondary" onClick={() => openEdit(product)}>تعديل</button>
