@@ -96,7 +96,7 @@ describe('المرحلة العاشرة — سجل فواتير البيع', () 
 
 
 describe('واجهة البيع المبسطة للمتاجر غير المطاعم', () => {
-  it('keeps discount, customer and split-payment fields within a closed-by-default checkout dialog', () => {
+  it('keeps customer and split-payment fields within a closed-by-default checkout dialog and discount in the receipt', () => {
     expect(source).toContain('const [paymentOpen, setPaymentOpen] = useState(false)')
     expect(source).toContain('onClick={openPayment}')
     const start = source.indexOf('{paymentOpen && (')
@@ -105,8 +105,12 @@ describe('واجهة البيع المبسطة للمتاجر غير المطا�
     expect(end).toBeGreaterThan(start)
     const dialog = source.slice(start, end)
     expect(dialog).toContain('role="dialog" aria-modal="true"')
-    expect(dialog).toContain('quick-sale-optional-options')
-    expect(dialog).toContain('value={discount}')
+    expect(dialog).toContain('pos-payment-recap')
+    expect(dialog).not.toContain('value={discount}')
+    expect(source.slice(end)).toContain('aria-label="خصم الفاتورة بالريال"')
+    expect(source.slice(end)).toContain('value={discount}')
+    expect(source).toContain('if (!discountValid) throw new Error')
+    expect(source).toContain("store.role === 'owner' && canOpenWorkspaceRoute(store.role, '/reports')")
     expect(dialog).toContain('value={customerId}')
     expect(dialog).toContain('value={cashPaid}')
     expect(dialog).toContain('value={creditPaid}')

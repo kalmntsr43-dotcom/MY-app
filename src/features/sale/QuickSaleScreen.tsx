@@ -3,7 +3,6 @@ import { escapeHtml } from '../../components/escapeHtml'
 import { useScopedFlag } from '../../components/useScopedFlag'
 import { activityPresentation } from '../../components/activityPresentation'
 import { canOpenWorkspaceRoute } from '../../domain/workspacePermissions'
-import { CategoryIcon } from '../../components/CategoryIcon'
 import { DepthIcon } from '../../components/ui'
 import { Plus, Search, ShoppingBasket, ShoppingCart, Star, Wallet } from 'lucide-react'
 import { useDialogFocus } from '../../components/useDialogFocus'
@@ -17,7 +16,7 @@ import { createSale } from '../../domain/operations'
 import { createCustomer } from '../../domain/contacts'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Customer, Product, ProductVariant, Sale, SaleQuantityUnit, Store, SuspendedCart } from '../../domain/types'
-import { cartSubtotal, unitQuantity, type CartLine } from './cart'
+import { cartGrossSubtotal, cartSubtotal, estimateCartCost, percentageDiscount, savedSaleProfit, unitQuantity, type CartLine } from './cart'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import { findProductBarcodeMatch } from './barcodeLookup'
 import { filterPosProducts } from './posSearch'
@@ -81,6 +80,9 @@ function ScopedQuickSaleScreen({ store }: Props) {
   const [search, setSearch] = useState('')
   const [lines, setLines] = useState<CartLine[]>([])
   const [discount, setDiscount] = useState('0')
+  const [percentInput, setPercentInput] = useState('')
+  const [showPercent, setShowPercent] = useState(false)
+  const [showProfit, setShowProfit] = useState(false)
   const [customerId, setCustomerId] = useState('')
   const [cashPaid, setCashPaid] = useState('')
   const [creditPaid, setCreditPaid] = useState('')
@@ -223,6 +225,8 @@ function ScopedQuickSaleScreen({ store }: Props) {
     else {
       setLines([])
       setDiscount('0')
+      setShowPercent(false)
+      setPercentInput('')
       setCustomerId('')
       setCashPaid('')
       setCreditPaid('')
@@ -238,7 +242,30 @@ function ScopedQuickSaleScreen({ store }: Props) {
     try { return parseIntegerAmount(discount || '0') } catch { return null }
   })()
   const discountValue = parsedDiscount ?? 0
+  const subtotal = cartGrossSubtotal(lines)
+  const discountValid = parsedDiscount !== null && Number.isSafeInteger(subtotal) && discountValue >= 0 && discountValue <= subtotal
   const total = cartSubtotal(lines, discountValue)
+  const canViewProfit = store.role === 'owner' && canOpenWorkspaceRoute(store.role, '/reports')
+  const estimatedCost = canViewProfit && showProfit ? estimateCartCost(lines, products, productVariants) : null
+
+  function changeDiscount(value: string) {
+    if (hasPendingSale || checkoutLock.current || customerLock.current || !recoveryReady) return
+    setDiscount(value)
+    setError('')
+    // Existing split amounts are retained for explicit review, never silently redistributed.
+    if (paymentMode === 'credit') {
+      try { setCreditPaid(String(cartSubtotal(lines, parseIntegerAmount(value || '0')))) } catch { /* checkout validates */ }
+    }
+  }
+
+  function applyPercentageDiscount() {
+    if (hasPendingSale || checkoutLock.current || customerLock.current || !recoveryReady) return
+    try {
+      changeDiscount(String(percentageDiscount(subtotal, percentInput)))
+      setShowPercent(false)
+      setPercentInput('')
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'نسبة الخصم غير صالحة') }
+  }
 
   function toggleFavorite(productId: string) {
     setFavorites((current) => {
@@ -327,6 +354,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
 
   async function suspendCart() {
     if (lines.length === 0 || hasPendingSale || checkoutLock.current) return
+    if (!discountValid) { setError('صحح الخصم قبل تعليق السلة'); return }
     const timestamp = new Date().toISOString()
     const cart: SuspendedCart = {
       id: crypto.randomUUID(),
@@ -343,6 +371,8 @@ function ScopedQuickSaleScreen({ store }: Props) {
     setCarts((current) => [cart, ...current])
     setLines([])
     setDiscount('0')
+      setShowPercent(false)
+      setPercentInput('')
     setCustomerId('')
     setCashPaid('')
     setCreditPaid('')
@@ -439,6 +469,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
 
   function openPayment() {
     if (checkoutLock.current || customerLock.current || !recoveryReady || lines.length === 0) return
+    if (!discountValid) { setError('الخصم يجب أن يكون مبلغاً صحيحاً من صفر إلى إجمالي الفاتورة'); return }
     setError('')
     setAddingCustomer(false)
     setShowCustomer(Boolean(customerId))
@@ -492,7 +523,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
     checkoutLock.current = true
     try {
       setSaving(true)
-      if (parsedDiscount === null) throw new Error('قيمة الخصم يجب أن تكون عدداً صحيحاً')
+      if (!discountValid) throw new Error('الخصم يجب أن يكون مبلغاً صحيحاً من صفر إلى إجمالي الفاتورة')
       const hasExplicitSplit = paymentMode === 'split' || cashPaid !== '' || creditPaid !== ''
       const cash = hasExplicitSplit
         ? (cashPaid ? parseIntegerAmount(cashPaid) : 0)
@@ -528,6 +559,8 @@ function ScopedQuickSaleScreen({ store }: Props) {
       setPaymentOpen(false)
       setLines([])
       setDiscount('0')
+      setShowPercent(false)
+      setPercentInput('')
       setCustomerId('')
       setCashPaid('')
       setCreditPaid('')
@@ -650,7 +683,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
       </div>
     )}
     {paymentOpen && (
-      <div dir="rtl" ref={paymentDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="pos-payment-title" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-3">
+      <div dir="rtl" ref={paymentDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="pos-payment-title" className="pos-checkout-sheet fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-3">
         <section className="ui-dialog w-full !max-w-md rounded-2xl bg-[var(--ds-surface)] p-4">
           <div className="flex items-center justify-between gap-2">
             <div><h2 id="pos-payment-title" className="font-black text-ds-ink">إتمام البيع</h2><p className="text-2xl font-black tabular-nums text-ds-action">{formatMoney(total)}</p></div>
@@ -663,14 +696,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
                 <button type="button" key={mode} aria-pressed={paymentMode === mode} disabled={creditEntry && mode === 'cash'} className={`ui-button !px-1 text-xs ${paymentMode === mode ? 'ui-button-primary' : 'ui-button-secondary'}`} onClick={() => choosePayment(mode)}>{label}</button>
               ))}
             </div>
-            {discount !== '' && discount !== '0' && <p className="text-xs">الخصم المدخل: {discount} ر.ي</p>}
-            <details className="quick-sale-optional-options"><summary className="cursor-pointer text-sm font-bold">خصم الفاتورة</summary><label className="block text-xs">الخصم · ر.ي<input inputMode="numeric" className="ui-field mt-1" value={discount} onChange={(event) => {
-              const next = event.target.value
-              setDiscount(next)
-              if (paymentMode === 'credit') {
-                try { setCreditPaid(String(cartSubtotal(lines, parseIntegerAmount(next || '0')))) } catch { /* checkout validates invalid discounts */ }
-              }
-            }} /></label></details>
+            <div className="pos-payment-recap"><span>قبل الخصم <bdi>{formatMoney(subtotal)}</bdi></span><span>الخصم <bdi>{formatMoney(discountValue)}</bdi></span></div>
             {paymentMode === 'split' && <div className="grid grid-cols-2 gap-2">
               <label className="text-xs">نقداً · ر.ي<input inputMode="numeric" className="ui-field mt-1" value={cashPaid} onChange={(event) => setCashPaid(event.target.value)} /></label>
               <label className="text-xs">آجل · ر.ي<input inputMode="numeric" className="ui-field mt-1" value={creditPaid} onChange={(event) => setCreditPaid(event.target.value)} /></label>
@@ -750,7 +776,6 @@ function ScopedQuickSaleScreen({ store }: Props) {
               <article key={product.id} className="quick-sale-product-card group relative min-w-0 border p-3">
                 <button type="button" className="sale-favorite" aria-label={favorites.includes(product.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'} aria-pressed={favorites.includes(product.id)} onClick={() => toggleFavorite(product.id)}><Star aria-hidden="true" size={20} fill={favorites.includes(product.id) ? 'currentColor' : 'none'} /></button>
                 <button type="button" aria-label={`إضافة ${product.name} إلى السلة`} className="quick-sale-add-product min-h-24 w-full rounded-xl px-1 pt-2 text-start focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--control-focus)]" disabled={hasPendingSale || saving} onClick={() => addProduct(product)}>
-                  <CategoryIcon name={product.category} />
                   <span className="mt-3 block text-sm font-extrabold leading-6 text-[var(--ds-ink)]">{product.name}</span>
                   <span className="sale-price">{formatMoney(product.retailPrice)} <Plus size={18} aria-hidden="true" /></span>
                   {product.attributes && Object.keys(product.attributes).length > 0 && <span className="mt-1 block line-clamp-2 text-xs leading-5 text-[var(--ds-muted)]">{formatAttributeEntries(product.attributes).join(' · ')}</span>}
@@ -780,10 +805,17 @@ function ScopedQuickSaleScreen({ store }: Props) {
                     <span className="min-w-0 break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{line.product.name}{line.variantLabel ? <span className="mt-1 block text-xs font-bold text-[var(--control-primary)]">{line.variantLabel}</span> : null}{!line.variantId && line.product.attributes && Object.keys(line.product.attributes).length > 0 ? <span className="mt-1 block text-[10px] font-medium text-slate-500">{formatAttributeEntries(line.product.attributes).join(' · ')}</span> : null}</span>
                     <button type="button" className="ui-button ui-button-danger shrink-0 !min-h-11 !px-2 text-xs" disabled={hasPendingSale || saving} onClick={() => setLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}>حذف</button>
                   </div>
-                  <div className="quick-sale-line-fields mt-3 grid grid-cols-3 gap-2">
-                    <label className="min-w-0 text-[10px] font-bold text-slate-500 dark:text-slate-400">الكمية
-                    <input type="number" min="1" disabled={hasPendingSale || saving} aria-label={`كمية ${line.product.name}`} className="ui-field mt-1 text-sm" value={line.quantity} onChange={(event) => updateLine(index, { quantity: Math.max(1, Number(event.target.value) || 1) })} />
-                    </label>
+                  <div className="pos-line-quantity">
+                    <div className="pos-quantity-stepper">
+                      <button type="button" disabled={hasPendingSale || saving || line.quantity <= 1} aria-label={`تقليل كمية ${line.product.name}`} onClick={() => updateLine(index, { quantity: line.quantity - 1 })}>−</button>
+                      <input type="number" min="1" disabled={hasPendingSale || saving} aria-label={`كمية ${line.product.name}`} className="ui-field text-sm" value={line.quantity} onChange={(event) => updateLine(index, { quantity: Math.max(1, Number(event.target.value) || 1) })} />
+                      <button type="button" disabled={hasPendingSale || saving} aria-label={`زيادة كمية ${line.product.name}`} onClick={() => updateLine(index, { quantity: line.quantity + 1 })}>+</button>
+                    </div>
+                    <strong className="pos-line-sum"><bdi>{formatMoney(line.quantity * line.unitPrice)}</bdi></strong>
+                  </div>
+                  <details className="pos-line-edit">
+                    <summary>تعديل السعر والوحدة <span><bdi>{formatMoney(line.unitPrice)}</bdi> / {saleUnitLabel(line.unit)}</span></summary>
+                    <div className="quick-sale-line-fields mt-2 grid grid-cols-2 gap-2">
                     <label className="min-w-0 text-[10px] font-bold text-slate-500 dark:text-slate-400">الوحدة
                     <select disabled={Boolean(line.variantId) || hasPendingSale || saving} className="ui-field mt-1 text-xs" value={line.unit} onChange={(event) => {
                       const unit = event.target.value as SaleQuantityUnit
@@ -815,8 +847,8 @@ function ScopedQuickSaleScreen({ store }: Props) {
                     <label className="min-w-0 text-[10px] font-bold text-slate-500 dark:text-slate-400">سعر الوحدة · ر.ي
                     <input inputMode="numeric" disabled={hasPendingSale || saving} aria-label={`سعر وحدة ${line.product.name}`} className="ui-field mt-1 text-sm" value={line.unitPrice} onChange={(event) => updateLine(index, { unitPrice: (() => { try { return parseIntegerAmount(event.target.value) } catch { return 0 } })() })} />
                     </label>
-                  </div>
-                  <p className="mt-2 text-sm font-extrabold tabular-nums text-ds-ink">{formatMoney(line.quantity * line.unitPrice)}</p>
+                    </div>
+                  </details>
                   {line.unit === (line.product.unit === 'gram' ? 'kilogram' : 'piece') && line.unitPrice < line.product.lastKnownCost && (
                     <p className="mt-2 text-xs font-bold text-[var(--danger)]">تحذير: سعر البيع أقل من التكلفة المعروفة</p>
                   )}
@@ -833,18 +865,30 @@ function ScopedQuickSaleScreen({ store }: Props) {
                 {discount !== '' && discount !== '0' && <p>الخصم المدخل: {discount} ر.ي</p>}
                 {customerId && <p>العميل: {customers.find(customer => customer.id === customerId)?.name ?? 'راجع اختيار العميل'}</p>}
               </div>}
+              <div className="pos-discount-panel">
+                <div className="pos-receipt-row"><span>الإجمالي قبل الخصم</span><strong><bdi>{formatMoney(subtotal)}</bdi></strong></div>
+                <label className="pos-discount-field"><span>خصم للزبون · ر.ي</span><input aria-label="خصم الفاتورة بالريال" inputMode="numeric" className="ui-field" value={discount} disabled={hasPendingSale || saving || !recoveryReady} onChange={event => changeDiscount(event.target.value)} /></label>
+                <button type="button" className="pos-percent-toggle" disabled={hasPendingSale || saving || !recoveryReady} aria-expanded={showPercent} onClick={() => setShowPercent(value => !value)}>خصم بالنسبة المئوية %</button>
+                {showPercent && <div className="pos-percent-fields"><input inputMode="numeric" aria-label="نسبة الخصم المئوية" className="ui-field" disabled={hasPendingSale || saving || !recoveryReady} value={percentInput} onChange={event => setPercentInput(event.target.value)} placeholder="0–100" /><button type="button" className="ui-button ui-button-secondary" disabled={hasPendingSale || saving || !recoveryReady} onClick={applyPercentageDiscount}>تطبيق النسبة</button></div>}
+                {!discountValid && <p role="alert" className="text-xs text-[var(--danger)]">الخصم يجب أن يكون من صفر إلى إجمالي الفاتورة.</p>}
+                {canViewProfit && <details className="pos-profit-details" open={showProfit} onToggle={event => setShowProfit(event.currentTarget.open)}>
+                  <summary>معاينة ربح الفاتورة (للمالك)</summary>
+                  {estimatedCost !== null && discountValid ? <><div className="pos-receipt-row"><span>التكلفة المقدرة</span><bdi>{formatMoney(estimatedCost)}</bdi></div><div className="pos-receipt-row"><span>{total < estimatedCost ? 'الخسارة المقدرة' : 'الربح المقدر بعد الخصم'}</span><strong><bdi>{formatMoney(total - estimatedCost)}</bdi></strong></div><p className="text-xs text-[var(--ds-muted)]">قبل المصروفات والأجور؛ القيمة النهائية من الفاتورة المحفوظة.</p></> : <p className="text-xs text-[var(--ds-muted)]">لا تتوفر تكلفة موثوقة لجميع الأصناف أو الخصم غير صالح.</p>}
+                </details>}
+              </div>
               <div className="quick-sale-total min-w-0 border p-4">
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-300">المبلغ المطلوب</p>
                 <p className="mt-1 break-words text-2xl font-black tabular-nums text-[var(--ds-ink)]">{formatMoney(total)}</p>
               </div>
               {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{error}</p>}
-              <button type="button" disabled={saving || productsLoading || Boolean(productsLoadError) || Boolean(refreshError) || !recoveryReady || lines.length === 0} aria-busy={saving} ref={paymentTriggerRef} className="quick-sale-checkout ui-button ui-button-primary w-full" onClick={openPayment}>إتمام البيع</button>
+              <button type="button" disabled={saving || productsLoading || Boolean(productsLoadError) || Boolean(refreshError) || !recoveryReady || lines.length === 0 || !discountValid} aria-busy={saving} ref={paymentTriggerRef} className="quick-sale-checkout ui-button ui-button-primary w-full" onClick={openPayment}>إتمام البيع</button>
             </div>
           )}
 
           {success && (
             <div className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200" role="status">
               تم حفظ الفاتورة
+              {canViewProfit && <details className="pos-profit-details"><summary>ربح الفاتورة المحفوظة (للمالك)</summary><p>{savedSaleProfit(success) === null ? 'لا تتوفر تكلفة موثوقة لجميع الأصناف.' : formatMoney(savedSaleProfit(success)!) + ' قبل المصروفات والأجور'}</p></details>}
               {refreshError && <div className="mt-2 text-xs text-notice-800 dark:text-notice-200" role="alert">{refreshError}<button type="button" className="ui-button ui-button-secondary ms-2 text-xs" onClick={() => void reloadAfterSale()}>إعادة تحميل البيانات</button></div>}
               <div className="mt-2 flex flex-wrap gap-3">
                 <button type="button" className="ui-button ui-button-secondary text-xs" onClick={() => printReceipt(success)}>طباعة / حفظ PDF</button>

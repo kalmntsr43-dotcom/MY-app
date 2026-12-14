@@ -79,12 +79,12 @@ try {
             targetHeight:sale.getBoundingClientRect().height}
         })
         assert.equal(home.lists,1)
-        assert.deepEqual(home.links,['/pos','/debts#opening-debt','/debts#collect-payment','/purchases#purchase-items','/cash#record-expense','/reports','/returns#record-return','/inventory','/products','/pos?payment=credit','/cash#close-day'])
-        assert.equal(home.descriptions.length,11)
+        assert.deepEqual(home.links,['/pos','/debts#opening-debt','/debts#collect-payment','/purchases#purchase-items','/cash#record-expense','/returns#record-return','/reports','/products','/inventory','/pos?payment=credit','/cash#close-day'])
+        assert.equal(home.descriptions.length,9)
         assert.ok(home.descriptions.every(size=>size>=14))
         assert.equal(home.summaryHints.length,5)
         assert.deepEqual(home.metricLabels,['رصيد الصندوق الحالي','الربح التقديري اليوم','أصناف تحتاج متابعة','ديون العملاء'])
-        assert.equal(home.summaryFirst,true)
+        assert.equal(home.summaryFirst,false)
         assert.equal(home.saleFullWidth,true)
         assert.ok(home.targetHeight>=44)
         assert.ok(home.summaryHints.every(size=>size>=14))
@@ -127,7 +127,7 @@ try {
         const cells=await page.locator('.integrated-operations .daily-gateway-card').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().height))
         assert.equal(cells.length,6)
         assert.ok(cells.every(height=>height>=44),'Every daily operation keeps an accessible touch target')
-        assert.ok(await page.locator('.integrated-operations').evaluate(el=>parseFloat(getComputedStyle(el).borderRadius)>=12))
+        assert.ok(await page.locator('.integrated-operations .daily-gateway-card').evaluateAll(nodes=>nodes.every(el=>parseFloat(getComputedStyle(el).borderRadius)>=12 && parseFloat(getComputedStyle(el).borderTopWidth)>=3)))
         if(width===390){
           await page.emulateMedia({reducedMotion:'no-preference'})
           const art=ledger

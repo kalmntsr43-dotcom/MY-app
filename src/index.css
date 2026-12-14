@@ -2446,3 +2446,53 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
     .quick-sale-page .sale-layout:not([data-sale-layout="stack"]) .quick-sale-cart { padding:16px; }
   }
 }
+
+
+/* Approved retail register: compact raised product keys, receipt lines,
+   visible discount and a mobile bottom sheet. Pharmacy has its own screen. */
+@media screen {
+  :root .quick-sale-page > .premium-page-header { padding:12px 14px; gap:8px; border-radius:14px; }
+  .quick-sale-page .premium-page-header h1 { font-size:1.3rem; }
+  .quick-sale-page .premium-page-header .ui-depth-icon { width:38px; height:38px; }
+  .quick-sale-page .premium-page-header .quick-sale-summary { padding:6px 10px; }
+  .quick-sale-page .quick-sale-toolbar { border-radius:12px; padding:8px; }
+  .quick-sale-page #pos-product-results { grid-template-columns:minmax(0,1fr); gap:7px; margin-block-start:7px; }
+  .quick-sale-page .quick-sale-product-card { border-radius:11px; border-block-end:3px solid var(--ds-line); padding:6px 10px; }
+  .quick-sale-page .quick-sale-add-product { min-height:66px; padding:5px 28px 5px 0; }
+  .quick-sale-page .quick-sale-add-product > span:first-child { margin-block-start:0; line-height:1.5; }
+  .quick-sale-page .sale-price { display:flex; justify-content:space-between; gap:5px; font-weight:750; }
+  .quick-sale-page .sale-favorite { inset-block-start:5px; inset-inline-end:4px; }
+  .quick-sale-page .quick-sale-cart { border-radius:13px 13px 5px 5px; padding:12px; }
+  .quick-sale-page .quick-sale-cart > div:first-child { padding-block-end:8px; border-block-end:1px solid var(--ds-line); }
+  .quick-sale-page .quick-sale-line { padding:10px 0; border:none; border-block-end:1px dashed var(--ds-line); border-radius:0; background:transparent; }
+  .quick-sale-page .quick-sale-lines { margin-block-start:0; }
+  .quick-sale-page .quick-sale-line + .quick-sale-line { margin-block-start:0; }
+  .quick-sale-page .pos-line-quantity { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; margin-block-start:5px; }
+  .quick-sale-page .pos-quantity-stepper { display:flex; align-items:center; min-width:0; border:1px solid var(--ds-line); border-radius:9px; background:var(--ds-surface-soft); }
+  .quick-sale-page .pos-quantity-stepper button { min-height:44px; min-width:36px; color:var(--control-focus); font-weight:700; font-size:1.2rem; }
+  .quick-sale-page .pos-quantity-stepper input { min-width:0; width:52px; min-height:44px; text-align:center; border:0; padding:2px; font-variant-numeric:tabular-nums; appearance:textfield; }
+  .quick-sale-page .pos-quantity-stepper input::-webkit-inner-spin-button { appearance:none; }
+  .quick-sale-page .pos-line-sum { font-size:1rem; color:var(--ds-ink); }
+  .quick-sale-page .pos-line-edit summary,.quick-sale-page .pos-profit-details summary { min-height:44px; display:flex; flex-wrap:wrap; align-items:center; gap:5px; font-size:.85rem; color:var(--control-focus); cursor:pointer; font-weight:600; }
+  .quick-sale-page .pos-line-edit summary span { color:var(--ds-muted); font-size:.75rem; margin-inline-start:auto; }
+  .quick-sale-page .pos-line-edit summary::after,.quick-sale-page .pos-profit-details summary::after { content:"+"; margin-inline-start:auto; }
+  .quick-sale-page .pos-line-edit[open] summary::after,.quick-sale-page .pos-profit-details[open] summary::after { content:"−"; }
+  .quick-sale-page .pos-discount-panel { padding:10px; background:var(--ds-surface-soft); border:1px solid var(--ds-line); border-radius:11px; display:grid; gap:6px; }
+  .quick-sale-page .pos-receipt-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:5px; font-size:.85rem; color:var(--ds-ink); }
+  .quick-sale-page .pos-discount-field { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px; color:var(--ds-ink); font-size:.85rem; font-weight:650; }
+  .quick-sale-page .pos-discount-field input { width:104px; max-width:100%; min-height:44px; text-align:center; }
+  .quick-sale-page .pos-percent-toggle { min-height:44px; font-size:.8rem; font-weight:650; text-align:start; color:var(--control-focus); }
+  .quick-sale-page .pos-percent-fields { display:flex; flex-wrap:wrap; gap:6px; }
+  .quick-sale-page .pos-percent-fields input { flex:1; min-width:70px; width:70px; }
+  .quick-sale-page .quick-sale-total { border:0; border-radius:11px; background:var(--storefront-hero); }
+  .quick-sale-page .quick-sale-total p { color:var(--storefront-on-hero)!important; }
+  .pos-payment-recap { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; font-size:.8rem; color:var(--ds-muted); }
+  @container catalog (min-width:680px) {
+    .quick-sale-page .sale-layout:not([data-sale-layout="stack"]) { grid-template-columns:minmax(0,1fr) minmax(310px,46%); }
+    .quick-sale-page #pos-product-results { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  }
+  @media (max-width:640px) {
+    [role="dialog"].pos-checkout-sheet { align-items:flex-end; padding:0; }
+    [role="dialog"].pos-checkout-sheet > .ui-dialog { border-radius:25px 25px 0 0; padding:18px 16px max(16px,env(safe-area-inset-bottom)); max-width:100%!important; }
+  }
+}

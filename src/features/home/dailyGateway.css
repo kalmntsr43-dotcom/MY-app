@@ -399,3 +399,7 @@
   .dashboard-page[data-home-layout="simple"][data-home-design="integrated"] .integrated-operations .daily-gateway-card { padding:8px; gap:6px; }
   .dashboard-page[data-home-layout="simple"][data-home-design="integrated"] .integrated-operations .daily-gateway-copy strong { font-size:.9rem; }
 }
+
+/* Readable captions on every approved key, including the reconciliation link. */
+.dashboard-page[data-home-layout="simple"][data-home-design="integrated"] .integrated-operations .daily-gateway-description,
+.dashboard-page[data-home-layout="simple"][data-home-design="integrated"] .home-period-link .daily-gateway-description { font-size:.875rem; }
