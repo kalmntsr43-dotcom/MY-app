@@ -110,7 +110,7 @@ select set_config(
   public.settle_restaurant_order(
     '10000000-0000-4000-8000-000000000294',
     current_setting('test.order_id')::uuid,
-    date '2026-12-11',7000,
+    (now() at time zone 'Asia/Aden')::date,7000,
     '50000000-0000-4000-8000-000000000294'
   )::text,
   true
@@ -157,7 +157,7 @@ select is(
 select lives_ok(
   $payment$ select public.post_payment(
     '10000000-0000-4000-8000-000000000294',
-    date '2026-12-11',
+    (now() at time zone 'Asia/Aden')::date,
     'customer',
     '50000000-0000-4000-8000-000000000294',
     2000,
@@ -184,7 +184,7 @@ select is(
   (public.settle_restaurant_order(
     '10000000-0000-4000-8000-000000000294',
     current_setting('test.order_id')::uuid,
-    date '2026-12-12',7000,
+    (now() at time zone 'Asia/Aden')::date+1,7000,
     '50000000-0000-4000-8000-000000000294'
   )->>'replayed')::boolean,
   true,
@@ -194,7 +194,7 @@ select throws_ok(
   $$ select public.settle_restaurant_order(
     '10000000-0000-4000-8000-000000000294',
     current_setting('test.order_id')::uuid,
-    date '2026-12-11',8000,
+    (now() at time zone 'Asia/Aden')::date,8000,
     '50000000-0000-4000-8000-000000000294'
   ) $$,
   'P0001','restaurant_settlement_payload_mismatch',
