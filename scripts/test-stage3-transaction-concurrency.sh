@@ -161,3 +161,32 @@ if [[ "$counts" != "20:1:1:0:80:80:1:0" ]]; then
   exit 1
 fi
 echo "PASS: Stage 4 concurrent supplier payments cannot overdraw cash; rejected payment leaves no party, debt, allocation, movement or request effect."
+
+
+# DB01: an uncommitted close wins against a late opening debt, even though
+# the debt RPC's precheck cannot see the closing transaction yet.
+DEBT_STORE="$(uuid)"
+DEBT_CUSTOMER="$(uuid)"
+DEBT_ID="$(uuid)"
+DEBT_CLOSE="$(uuid)"
+psql -X "$DB_URL" -v ON_ERROR_STOP=1 -q <<SQL
+insert into public.stores(id,owner_user_id,name,activity) values ('$DEBT_STORE','$USER_ID','DB01 debt close race','mixed');
+insert into public.customers(id,store_id,name,balance) values ('$DEBT_CUSTOMER','$DEBT_STORE','Customer',0);
+insert into public.sync_entity_mappings(store_id,entity_type,local_entity_id,remote_entity_id,source_event_key,created_by)
+values('$DEBT_STORE','customer','$DEBT_CUSTOMER','$DEBT_CUSTOMER','db01-customer-map-$DEBT_CUSTOMER','$USER_ID');
+SQL
+: >"$OUT"
+hold_sql "$(close_sql "$DEBT_STORE" "$DEBT_CLOSE" 0 'db01-debt-close-first')" &
+pid=$!
+wait_marker
+debt_sql="select public.apply_opening_debt_sync_event('$DEBT_STORE','db01-late-debt-race','customer','$DEBT_CUSTOMER',jsonb_build_object('id','$DEBT_ID','storeId','$DEBT_STORE','partyType','customer','partyId','$DEBT_CUSTOMER','referenceId','$DEBT_STORE','originalAmount',70,'remainingAmount',70,'dateKey','2026-12-08','settled',false));"
+if run_sql "$debt_sql" >"$ERR" 2>&1; then
+  wait "$pid"
+  echo 'FAIL: late debt won after day close' >&2
+  exit 1
+fi
+wait "$pid"
+grep -q 'inventory_day_closed' "$ERR"
+counts="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "select (select balance from public.customers where id='$DEBT_CUSTOMER'),(select count(*) from public.debts where store_id='$DEBT_STORE'),(select count(*) from public.sync_entity_mappings where store_id='$DEBT_STORE' and entity_type='debt'),(select count(*) from public.sync_event_receipts where store_id='$DEBT_STORE' and event_key='db01-late-debt-race');")"
+[[ "$counts" == '0|0|0|0' ]] || { echo "FAIL: late debt partial writes: $counts"; exit 1; }
+echo 'PASS: DB01 concurrent close rejects late opening debt without balance, mapping or receipt changes.'

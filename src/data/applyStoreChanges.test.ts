@@ -861,3 +861,11 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
   })
 
 })
+
+
+it('DB01: unsafe cloud balance must not advance the feed cursor',async()=>{
+ const id='unsafe-customer'
+ await expect(applyStoreChangeTransaction(storeId,tx(1,'customer',id,{id,store_id:storeId,name:'عميل',balance:9007199254740992,credit_limit:0,created_at:at,updated_at:at}))).rejects.toThrow('الدقة الحسابية')
+ expect(await db.customers.get(id)).toBeUndefined()
+ expect(await db.syncCursors.get(storeId)).toMatchObject({revision:0})
+})

@@ -492,3 +492,22 @@ it('DB01: refuses unsafe party balances before any snapshot is installed',async(
  expect(await db.stores.get(storeId)).toBeUndefined()
  expect(await db.syncCursors.get(storeId)).toBeUndefined()
 })
+
+
+it('DB01: retains purchase reference, expiry and lot allocation metadata in general restoration',async()=>{
+ await db.delete();await db.open()
+ const value=minimalSnapshot()
+ const stamp='2026-12-08T09:03:00.000Z',p='purchase-ph',pl='purchase-line-ph',s='sale-ph',sl='sale-line-ph',supplier='supplier-ph'
+ const base={store_id:storeId,created_at:stamp,updated_at:stamp}
+ value.rows.push(
+ row(6,'supplier',{...base,id:supplier,name:'مورد',balance:0}),
+ row(7,'purchase',{...base,id:p,supplier_id:supplier,date_key:'2026-12-08',total:100,cash_paid:100,credit_paid:0,status:'confirmed',idempotency_key:'p',supplier_invoice_reference:'INV-٠٠١',supplier_invoice_reference_normalized:'inv-001'}),
+ row(8,'purchaseLine',{...base,id:pl,purchase_id:p,product_id:productId,quantity:1,entered_quantity:1,entered_unit:'piece',unit_cost:100,line_total:100,expiry_date:'2028-12-31'}),
+ row(9,'sale',{...base,id:s,date_key:'2026-12-08',subtotal:150,discount:0,total:150,cash_paid:150,credit_paid:0,status:'confirmed',idempotency_key:'s'}),
+ row(10,'saleLine',{...base,id:sl,sale_id:s,product_id:productId,quantity:1,entered_quantity:1,entered_unit:'piece',unit_price:150,line_total:150,cost:100,cost_known:true,lot_allocations:[{purchase_id:p,purchase_line_id:pl,quantity:1}]}),
+ )
+ value.totalRows=value.rows.length
+ await hydrateEmptyStoreFromSnapshot(value)
+ expect(await db.purchases.get(p)).toMatchObject({supplierInvoiceReference:'INV-٠٠١',supplierInvoiceReferenceNormalized:'inv-001',lines:[{expiryDate:'2028-12-31'}]})
+ expect(await db.sales.get(s)).toMatchObject({lines:[{lotAllocations:[{purchaseId:p,purchaseLineId:pl,quantity:1}]}]})
+})
