@@ -522,7 +522,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
 
   return (
     <div dir="rtl" data-layout-mode={layoutMode} className="workspace-shell min-h-screen bg-ds-canvas text-ds-ink dark:bg-ds-canvas dark:text-slate-100">
-      <a href="#workspace-content" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[70] ui-button ui-button-primary"
+      <a href="#workspace-content" className="workspace-skip-link"
         onClick={event => {
           const target = document.getElementById('workspace-content')
           if (!target) return
