@@ -11,6 +11,9 @@ umask 077
 : "${BACKUP_AGE_RECIPIENT:?Set the approved age public recipient}"
 
 [[ "$PGHOST" == "$BACKUP_EXPECTED_HOST" ]] || { echo 'Unexpected source host' >&2; exit 1; }
+# Prevent libpq connection-string or host-address overrides of the checked host.
+[[ "$PGHOST" =~ ^[A-Za-z0-9.-]+$ && "$PGDATABASE" =~ ^[A-Za-z0-9_-]+$ && -z "${PGHOSTADDR:-}" && -z "${PGSERVICE:-}" ]] || { echo 'Unsafe connection override' >&2; exit 1; }
+export PGOPTIONS='-c default_transaction_read_only=on'
 [[ "${PGSSLMODE:-}" == verify-full ]] || { echo 'PGSSLMODE must be verify-full' >&2; exit 1; }
 [[ "$BACKUP_AGE_RECIPIENT" == age1* ]] || { echo 'An age public recipient is required' >&2; exit 1; }
 for tool in pg_dump age sha256sum realpath mktemp; do
