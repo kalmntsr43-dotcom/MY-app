@@ -296,6 +296,25 @@ it('attributes legacy returns to the original variant and category even outside 
   expect(report.variantProfitability[0].name).toContain('أحمر')
 })
 
+it('REP08 carries unknown original cost warnings into return-only category and variant reports', async () => {
+  const timestamp = '2026-12-05T09:00:00.000Z'
+  const base = { storeId:'s1', createdAt:timestamp, updatedAt:timestamp }
+  await db.sales.put({...base,id:'unknown-original',dateKey:'2026-12-05',status:'confirmed',idempotencyKey:'unknown-original-key',subtotal:800,discount:0,total:800,cashPaid:800,creditPaid:0,lines:[
+    {lineId:'unknown-line',productId:'p1',variantId:'v1',variantLabelSnapshot:'أحمر',categorySnapshot:'ملابس',quantity:1,enteredQuantity:1,enteredUnit:'piece',unitPrice:500,lineTotal:500,cost:0,costKnown:false},
+    {lineId:'known-line',productId:'p2',variantId:'v2',variantLabelSnapshot:'أسود',categorySnapshot:'إلكترونيات',quantity:1,enteredQuantity:1,enteredUnit:'piece',unitPrice:300,lineTotal:300,cost:200,costKnown:true},
+  ]})
+  await db.saleReturns.put({...base,id:'historical-return',dateKey:'2026-12-06',saleId:'unknown-original',lines:[
+    {saleLineId:'unknown-line',productId:'p1',quantity:1,amount:500,cost:0},
+    {saleLineId:'known-line',productId:'p2',quantity:1,amount:300,cost:200},
+  ],totalAmount:800,refundMode:'cash',idempotencyKey:'historical-return-key'})
+  const report=await buildStoreReport('s1','custom',new Date(),{start:'2026-12-06',end:'2026-12-06'})
+  expect(report).toMatchObject({sales:-800,costOfGoods:-200,profit:-600,unknownCostLineCount:1,hasUnknownCosts:true})
+  expect(report.categoryProfitability.find(row=>row.category==='ملابس')).toMatchObject({netSales:-500,netCost:0,unknownCostLines:1})
+  expect(report.categoryProfitability.find(row=>row.category==='إلكترونيات')).toMatchObject({netSales:-300,netCost:-200,unknownCostLines:0})
+  expect(report.variantProfitability.find(row=>row.key==='variant:v1')).toMatchObject({unknownCostLines:1,grossProfit:-500})
+  expect(report.variantProfitability.find(row=>row.key==='variant:v2')).toMatchObject({unknownCostLines:0,grossProfit:-100})
+})
+
 it('matches legacy purchase returns to the original invoice variant', async () => {
   const timestamp = new Date().toISOString()
   const base = {storeId:'s1',createdAt:timestamp,updatedAt:timestamp}
