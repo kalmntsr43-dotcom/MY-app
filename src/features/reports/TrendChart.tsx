@@ -10,6 +10,7 @@ interface Props {
   selectedIndex: number
   onSelect: (index: number) => void
   visible: { sales: boolean; expenses: boolean; profit: boolean }
+  variant?: 'line' | 'bars'
 }
 
 const series = [
@@ -19,7 +20,7 @@ const series = [
 ] as const
 const axis = new Intl.NumberFormat('ar-YE-u-nu-latn', { notation: 'compact', maximumFractionDigits: 1 })
 
-export function TrendChart({ points, selectedIndex, onSelect, visible }: Props) {
+export function TrendChart({ points, selectedIndex, onSelect, visible, variant = 'line' }: Props) {
   const id = useId()
   const svg = useRef<SVGSVGElement>(null)
   const [width, setWidth] = useState(360)
@@ -51,6 +52,8 @@ export function TrendChart({ points, selectedIndex, onSelect, visible }: Props) 
   const last = points.length - 1
   const x = (index: number) => right - (last ? index / last : .5) * plotWidth
   const y = (value: number) => span ? 22 + (max - value) / span * 156 : 156
+  const barWidth = Math.min(26, plotWidth / Math.max(1, last) * .74 / Math.max(1, lines.length))
+  const barCenter = (index: number, order: number) => x(index) + (order - (lines.length - 1) / 2) * barWidth
   const labelStep = Math.max(1, Math.ceil(last / Math.max(1, Math.floor(plotWidth / 84))))
   const markerStep = Math.max(1, Math.ceil(last / Math.max(1, Math.floor(plotWidth / 24))))
   function inspect(event: PointerEvent<SVGSVGElement>) {
@@ -66,7 +69,7 @@ export function TrendChart({ points, selectedIndex, onSelect, visible }: Props) 
         <bdi>{selected.start === selected.end ? selected.start : selected.start + ' — ' + selected.end}</bdi>
         <span className="print:hidden">{last ? 'المس الرسم أو اسحب لاستكشاف الفترة' : 'المس الرسم لعرض التفاصيل'}</span>
       </div>
-      <svg ref={svg} className="report-trend-svg" viewBox={`0 0 ${width} 218`} width="100%" height="218"
+      <svg ref={svg} data-chart-variant={variant} className="report-trend-svg" viewBox={`0 0 ${width} 218`} width="100%" height="218"
         role="slider" tabIndex={0} aria-label="استكشاف حركة الفترة" aria-describedby="report-trend-description"
         aria-valuemin={0} aria-valuemax={last} aria-valuenow={selectedIndex} aria-valuetext={selected.label}
         onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); inspect(event) }}
@@ -101,9 +104,14 @@ export function TrendChart({ points, selectedIndex, onSelect, visible }: Props) 
         {last > 0 && <line className="trend-guide" x1={x(selectedIndex)} x2={x(selectedIndex)} y1="12" y2="187" stroke="var(--control-focus)" strokeDasharray="4 4"/>}
         {lines.map((line, order) => {
           const active = line.values[selectedIndex]
-          const center = x(selectedIndex) + (last ? 0 : (order - (lines.length - 1) / 2) * -40)
+          const center = variant === 'bars' ? barCenter(selectedIndex, order) : x(selectedIndex) + (last ? 0 : (order - (lines.length - 1) / 2) * -40)
           return <g key={line.key} color={line.color}>
-            {last ? chartSegments(line.values).map(group => {
+            {variant === 'bars' ? line.values.map((value, index) => value === null ? null : (
+              <rect key={points[index].key} className="merchant-trend-bar" data-series={line.key}
+                x={barCenter(index, order) - barWidth * .43} y={Math.min(y(0), y(value))}
+                width={barWidth * .86} height={Math.abs(y(value) - y(0))}
+                rx={Math.min(3, barWidth * .2)} fill="currentColor" opacity={index === selectedIndex ? 1 : .62}/>
+            )) : last ? chartSegments(line.values).map(group => {
               const path = group.map(({ index, value }) => x(index) + ',' + y(value)).join(' ')
               return <g key={group[0].index}>
                 {order === 0 && group.length > 1 && <polygon points={`${x(group[0].index)},${y(0)} ${path} ${x(group[group.length - 1].index)},${y(0)}`} fill={`url(#${id}${line.key})`}/>}

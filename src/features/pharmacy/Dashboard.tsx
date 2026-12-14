@@ -206,7 +206,7 @@ export function PharmacyReports({ w }: { w: Workspace }) {
   const ranking = [...totals].sort((a, b) => b[1].quantity - a[1].quantity)
   return (
     <>
-      <section className="ph-panel">
+      <section className="ph-panel ph-report-summary">
         <div className="ph-row">
           <h2>حركة الأدوية · كامل السجل المحلي</h2>
           <button className="ph-btn" aria-pressed={advanced} onClick={() => toggle(!advanced)}>
@@ -219,10 +219,10 @@ export function PharmacyReports({ w }: { w: Workspace }) {
           <Link to="/inventory?filter=expired">منتهية</Link>
           <Link to="/inventory?filter=low">النواقص</Link>
         </div>
-        <p>
-          صافي مبيعات الأدوية {money(ranking.reduce((sum, [, row]) => sum + row.amount, 0))} · خسائر إتلاف
-          اليوم {money(w.stats!.damage)}
-        </p>
+        <div className="ph-report-metrics">
+          <div><small>صافي مبيعات الأدوية · كامل السجل المحلي</small><b>{money(ranking.reduce((sum, [, row]) => sum + row.amount, 0))}</b></div>
+          <div><small>خسائر إتلاف اليوم</small><b>{money(w.stats!.damage)}</b></div>
+        </div>
         {(advanced ? ranking : ranking.filter((_, i) => i === 0 || i === ranking.length - 1)).map(
           ([id, row]) => (
             <div key={id} className="ph-row">

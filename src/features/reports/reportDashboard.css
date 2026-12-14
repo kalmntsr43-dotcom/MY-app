@@ -1,0 +1,89 @@
+/* Merchant report design #1: display-only, no changes to report calculations. */
+@media screen {
+  .page-reports[data-report-design="merchant"] {
+    --merchant-report-hero:#214d39;
+    --merchant-report-hero-end:#153e2d;
+    --report-sales:#26747c;
+    --report-expenses:#667aa6;
+    --report-profit:#2d8757;
+    --merchant-report-purchase:#667fa9;
+    --merchant-report-cash:#8977a5;
+  }
+  .page-reports[data-report-design="merchant"][data-report-activity="pharmacy"] {
+    --merchant-report-hero:#225d64;
+    --merchant-report-hero-end:#174249;
+  }
+  :root.dark .page-reports[data-report-design="merchant"] {
+    --report-sales:#79ced2;
+    --report-expenses:#acbce6;
+    --report-profit:#8cd6a4;
+    --merchant-report-purchase:#a8b9ea;
+    --merchant-report-cash:#c2aedb;
+  }
+  .page-reports[data-report-design="merchant"] #report-financial-summary {
+    grid-template-columns:minmax(0,1fr);
+    gap:10px;
+  }
+  .page-reports[data-report-design="merchant"] #report-financial-summary .merchant-profit-card {
+    background:linear-gradient(135deg,var(--merchant-report-hero),var(--merchant-report-hero-end));
+    border-radius:18px 18px 28px 18px;
+    box-shadow:0 8px 18px -9px #102e2470;
+    padding:clamp(16px,3cqi,26px);
+  }
+  .page-reports[data-report-design="merchant"] .merchant-profit-card::before {display:none;}
+  .page-reports[data-report-design="merchant"] .merchant-profit-card > .relative > p.tabular-nums {
+    color:#fff;
+    font-size:clamp(1.75rem,5cqi,2.5rem);
+    line-height:1.25;
+    overflow-wrap:anywhere;
+    margin-block-start:10px;
+  }
+  .merchant-profit-mark {position:absolute;inset-inline-end:12px;inset-block-start:12px;color:#ffffff12;pointer-events:none;}
+  .merchant-report-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+  .page-reports[data-report-design="merchant"] .merchant-report-metric {
+    --metric-tone:var(--report-sales);
+    min-width:0;display:flex;flex-direction:column;align-items:flex-start;
+    gap:5px;padding:12px;border:1px solid var(--ds-line);
+    border-block-start:3px solid var(--metric-tone);border-radius:13px;
+    background:var(--ds-surface);box-shadow:0 2px 0 var(--ds-line);
+    overflow-wrap:anywhere;
+  }
+  .merchant-report-metric[data-metric="expenses"] {--metric-tone:var(--report-expenses)!important;}
+  .merchant-report-metric[data-metric="purchase"] {--metric-tone:var(--merchant-report-purchase)!important;}
+  .merchant-report-metric[data-metric="cash"] {--metric-tone:var(--merchant-report-cash)!important;}
+  .merchant-metric-icon {display:grid;place-items:center;width:35px;height:35px;border-radius:10px;background:color-mix(in srgb,var(--metric-tone) 13%,var(--ds-surface));color:var(--metric-tone);}
+  .merchant-metric-label {font-size:.85rem;font-weight:650;line-height:1.5;color:var(--ds-muted);}
+  .merchant-metric-value {font-size:clamp(1rem,4.3cqi,1.65rem);font-weight:800;line-height:1.4;color:var(--ds-ink);font-variant-numeric:tabular-nums;max-width:100%;}
+  .merchant-metric-note {font-size:.75rem;color:var(--ds-muted);}
+  .merchant-report-return-note {padding-inline:4px;}
+  .page-reports[data-report-design="merchant"] .report-chart-panel {border-radius:18px;padding:clamp(10px,2cqi,22px);}
+  .page-reports[data-report-design="merchant"] .trend-plot {border-radius:12px;padding:6px;}
+  .merchant-report-shortcuts > div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block-start:10px;}
+  .page-reports[data-report-design="merchant"] .merchant-report-shortcut {
+    min-height:56px;justify-content:flex-start;text-align:start;white-space:normal;min-width:0;
+    padding:9px 10px;gap:8px;border:1px solid var(--ds-line);border-block-end:3px solid var(--ds-line);border-radius:11px;background:var(--ds-surface);color:var(--ds-ink);
+  }
+  .merchant-report-shortcut svg {flex:none;color:var(--control-focus);}
+  .merchant-report-shortcut span:not(.merchant-shortcut-arrow) {flex:1;overflow-wrap:anywhere;}
+  .merchant-shortcut-arrow {font-size:1.4rem;color:var(--ds-muted);}
+  .merchant-report-position,.merchant-report-settings {border:1px solid var(--ds-line);}
+  .page-reports[data-report-design="merchant"] [tabindex="-1"] {scroll-margin-block-start:6rem;}
+  .ph .ph-panel.ph-report-summary {border-radius:16px;border-block-start:3px solid var(--control-focus);}
+  .ph-report-summary .ph-report-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:12px;}
+  .ph-report-metrics > div {min-width:0;padding:10px;border:1px solid var(--ds-line);border-radius:10px;background:var(--ds-surface-soft);overflow-wrap:anywhere;}
+  .ph-report-metrics b {display:block;font-size:1.1rem;line-height:1.5;color:var(--ds-ink);font-variant-numeric:tabular-nums;}
+  .ph-report-metrics small {color:var(--ds-muted);}
+  @container finance (min-width:780px) {
+    .merchant-report-metrics {grid-template-columns:repeat(4,minmax(0,1fr));}
+    .merchant-report-shortcuts > div {grid-template-columns:repeat(4,minmax(0,1fr));}
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    :root:not([data-motion="off"]) .merchant-trend-bar {transition:opacity 120ms ease-out;}
+  }
+}
+@media print {
+  .merchant-report-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .merchant-report-metric {border:1px solid #bbb;padding:8px;break-inside:avoid;}
+  .merchant-metric-value {font-weight:bold;}
+  .merchant-profit-mark {display:none;}
+}

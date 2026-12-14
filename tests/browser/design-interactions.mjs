@@ -57,6 +57,13 @@ try {
   assert.match(await page.locator('.home-summary-value').first().innerText(), /135|١٣٥/)
 
   await navigate('/reports')
+  await page.locator('[data-report-design="merchant"] .merchant-report-metrics').waitFor()
+  assert.equal(await page.locator('.merchant-report-metric').count(),4)
+  assert.equal(await page.locator('.merchant-report-metric[data-metric="cash"] .merchant-metric-note').innerText(),'رصيد حالي')
+  await page.locator('.report-trend-svg[data-chart-variant="bars"]').waitFor()
+  assert.ok(await page.locator('.merchant-trend-bar').count()>0)
+  await page.getByRole('button',{name:'الملخص المالي',exact:true}).click()
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),'report-financial-summary')
   await page.getByRole('button', { name: '7 أيام', exact: true }).click()
   const chart = page.locator('svg[role="slider"][aria-valuemax="6"]')
   await chart.waitFor()

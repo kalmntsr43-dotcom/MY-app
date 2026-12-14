@@ -26,10 +26,10 @@ export function InlinePurchaseProduct({store,row,disabled,onSaved,onCancel}:{sto
     }catch(e){setError(e instanceof Error?e.message:'تعذر تعريف الصنف')}
     finally{lock.current=false;setBusy(false)}
   }
-  return <div className="mt-3 rounded-xl border border-[var(--ds-line)] p-3 space-y-2">
+  return <div data-invoice-definition="retail" className="mt-3 rounded-xl border border-[var(--ds-line)] p-3 space-y-2">
     <p className="font-bold text-sm">تعريف صنف جديد دون رصيد</p><p className="text-xs">للصنف البسيط. الأصناف ذات المقاسات والخيارات الخاصة تُعرّف من شاشة المنتجات. لا يضاف المخزون إلا عند حفظ الشراء.</p>
     <label className="block text-xs">اسم الصنف الجديد<input className="ui-field" value={name} disabled={busy||disabled} onChange={e=>setName(e.target.value)}/></label>
-    <label className="block text-xs">التصنيف<select className="ui-field" value={category} disabled={busy||disabled} onChange={e=>setCategory(e.target.value)}><option value="">اختر التصنيف</option>{orderedProductCategories(store.activity,category).map(c=><option key={c} value={c}>{c}</option>)}</select></label>
+    <label className="block text-xs">التصنيف<select aria-label="التصنيف" className="ui-field" value={category} disabled={busy||disabled} onChange={e=>setCategory(e.target.value)}><option value="">اختر التصنيف</option>{orderedProductCategories(store.activity,category).map(c=><option key={c} value={c}>{c}</option>)}</select></label>
     <label className="block text-xs">باركود الصنف (اختياري؛ تحقق أنه للوحدة وليس الكرتون)<input className="ui-field" value={barcode} disabled={busy||disabled} onChange={e=>setBarcode(e.target.value)}/></label>
     <label className="block text-xs">وحدة التخزين<select className="ui-field" value={unit} disabled={busy||disabled} onChange={e=>setUnit(e.target.value==='gram'?'gram':'piece')}><option value="piece">حبة / قطعة</option><option value="gram">وزن</option></select></label>
     {unit==='piece'&&<label className="block text-xs">عدد الحبات في الكرتون<input className="ui-field" inputMode="numeric" value={pack} disabled={busy||disabled} onChange={e=>setPack(e.target.value)}/></label>}

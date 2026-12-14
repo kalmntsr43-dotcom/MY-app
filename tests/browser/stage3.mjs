@@ -236,7 +236,7 @@ try {
     const newCsv='الصنف,الباركود,الكمية,الوحدة,التكلفة,الإجمالي\nصنف استيراد جديد,00987654321,3,حبة,50,150\n'
     await importedPage.getByLabel('ملف الفاتورة',{exact:true}).setInputFiles({name:'new.csv',mimeType:'text/csv',buffer:Buffer.from(newCsv)})
     await importedPage.getByRole('button',{name:'تعريف صنف جديد',exact:true}).click()
-    const editor=importedPage.locator('div').filter({has:importedPage.getByText('تعريف صنف جديد دون رصيد',{exact:true})}).filter({has:importedPage.getByRole('button',{name:'حفظ تعريف الصنف',exact:true})}).last()
+    const editor=importedPage.locator('[data-invoice-definition="retail"]')
     await editor.getByLabel('التصنيف',{exact:true}).selectOption('مواد غذائية وبقالة')
     await editor.getByLabel('سعر البيع للحبة',{exact:true}).fill('100')
     await editor.getByRole('button',{name:'حفظ تعريف الصنف',exact:true}).click()
