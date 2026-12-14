@@ -482,3 +482,13 @@ describe('identity-scoped cloud hydration', () => {
     expect(await db.stores.get(storeId)).toMatchObject({cacheAccess, role:'owner'})
   })
 })
+
+
+it('DB01: refuses unsafe party balances before any snapshot is installed',async()=>{
+ await db.delete();await db.open()
+ const value=minimalSnapshot()
+ value.rows.find(r=>r.entity_type==='customer')!.row_data.balance=9007199254740992
+ await expect(hydrateEmptyStoreFromSnapshot(value)).rejects.toThrow('رصيد العميل')
+ expect(await db.stores.get(storeId)).toBeUndefined()
+ expect(await db.syncCursors.get(storeId)).toBeUndefined()
+})

@@ -208,12 +208,12 @@ try {
     await importedPage.getByRole('link',{name:'اختبار الشراء',exact:true}).click()
     const snap=()=>importedPage.evaluate(()=>window.stage3Snapshot())
     const initial=await snap()
-    async function importReview(){
+    async function importReview(reference='IMP-001'){
       await importedPage.getByRole('button',{name:'استيراد فاتورة',exact:true}).click()
       await importedPage.getByLabel('ملف الفاتورة',{exact:true}).setInputFiles({name:'purchase.pdf',mimeType:'application/pdf',buffer:purchasePdfFixture()})
       await importedPage.getByText('1. Rice · 2 piece · 200 ر.ي',{exact:true}).waitFor()
       await importedPage.getByLabel('مورد الفاتورة المستوردة',{exact:true}).selectOption('stage4-supplier')
-      await importedPage.getByLabel('رقم الفاتورة المستوردة',{exact:true}).fill('IMP-001')
+      await importedPage.getByLabel('رقم الفاتورة المستوردة',{exact:true}).fill(reference)
       await importedPage.getByLabel('إجمالي الفاتورة المستوردة',{exact:true}).fill('200')
       await importedPage.getByLabel('المدفوع نقداً للفاتورة المستوردة',{exact:true}).fill('200')
       await importedPage.getByLabel('راجعت كل البنود والوحدات والأسعار مقابل الأصل').check()
@@ -229,7 +229,9 @@ try {
     assert.equal(posted.product.quantity,initial.product.quantity+2)
     assert.equal(posted.cash.balance,initial.cash.balance-200)
     assert.equal(posted.purchases.at(-1).supplierId,'stage4-supplier')
-    await importReview()
+    assert.equal(posted.purchases.at(-1).supplierInvoiceReference,'IMP-001')
+    assert.equal(posted.purchases.at(-1).supplierInvoiceReferenceNormalized,'imp-001')
+    await importReview('IMP-٠٠١')
     await importedPage.getByText('رقم فاتورة المورد مسجل بالفعل؛ راجع سجل الشراء',{exact:true}).waitFor()
     assert.deepEqual(await snap(),posted,'Repeated supplier reference must not update the ledger')
     // A new catalog definition must not create opening stock, cash or a purchase.

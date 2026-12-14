@@ -656,3 +656,31 @@ it('recognizes legacy restaurant orders without sourceType and excludes their me
   expect(report.profitAvailable).toBe(false)
   expect(report.productQuantities).toEqual([])
 })
+
+
+it('DB01: historical restaurant debt remains intact until the dated cancellation, including allocated payments',async()=>{
+ const b={storeId:'s1',createdAt:'2026-12-05T00:00:00Z',updatedAt:'2026-12-07T00:00:00Z'}
+ await db.customers.put({...b,id:'c',name:'عميل',creditLimit:500,balance:0})
+ await db.sales.put({...b,id:'sale',customerId:'c',dateKey:'2026-12-05',status:'cancelled',sourceType:'restaurant',restaurantOrderId:'order',restaurantCancelledDateKey:'2026-12-07',idempotencyKey:'sale',subtotal:150,discount:0,total:150,cashPaid:50,creditPaid:100,lines:[]})
+ await db.debts.put({...b,id:'debt',partyType:'customer',partyId:'c',referenceId:'sale',dateKey:'2026-12-05',originalAmount:100,remainingAmount:0,settled:true})
+ await db.payments.put({...b,id:'pay',dateKey:'2026-12-06',partyType:'customer',partyId:'c',amount:30,idempotencyKey:'pay'})
+ await db.paymentAllocations.put({...b,id:'allocation',paymentId:'pay',debtId:'debt',allocationOrder:1,amount:30})
+ await db.cashMovements.bulkPut([
+ {...b,id:'sale-cash',dateKey:'2026-12-05',type:'sale',direction:'in',amount:50,referenceId:'sale',description:'sale'},
+ {...b,id:'payment-cash',dateKey:'2026-12-06',type:'customer_payment',direction:'in',amount:30,referenceId:'pay',description:'payment'},
+ {...b,id:'refund-cash',dateKey:'2026-12-07',type:'sale_return',direction:'out',amount:80,referenceId:'sale',description:'refund'},
+ ])
+ const report=(day:string)=>buildStoreReport('s1','custom',new Date(),{start:day,end:day})
+ expect(await report('2026-12-05')).toMatchObject({sales:150,periodClosingCustomerDebt:100,unresolvedCancellationCount:0})
+ expect(await report('2026-12-06')).toMatchObject({sales:0,periodClosingCustomerDebt:70,unresolvedCancellationCount:0})
+ expect(await report('2026-12-07')).toMatchObject({sales:-150,periodClosingCustomerDebt:0,cancelledSalesAmount:150,unresolvedCancellationCount:0})
+})
+
+it('DB01: explicitly verified legacy opening debt is reconstructible without inventing a reference',async()=>{
+ const b={storeId:'s1',createdAt:'2026-12-05T00:00:00Z',updatedAt:'2026-12-05T00:00:00Z'}
+ await db.customers.put({...b,id:'c',name:'عميل',creditLimit:500,balance:70})
+ await db.debts.put({...b,id:'debt',partyType:'customer',partyId:'c',referenceId:'legacy',isOpeningDebt:true,dateKey:'2026-12-05',originalAmount:70,remainingAmount:70,settled:false})
+ expect(await buildStoreReport('s1','custom',new Date(),{start:'2026-12-05',end:'2026-12-05'})).toMatchObject({periodClosingCustomerDebt:70})
+ await db.debts.update('debt',{isOpeningDebt:false})
+ expect(await buildStoreReport('s1','custom',new Date(),{start:'2026-12-05',end:'2026-12-05'})).toMatchObject({periodClosingCustomerDebt:null})
+})

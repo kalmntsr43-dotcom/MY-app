@@ -1,6 +1,6 @@
 begin;
 
-select plan(33);
+select plan(41);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -480,5 +480,26 @@ select throws_ok($e13$
     jsonb_build_object('note',repeat('x',501)))
 $e13$,'P0001','invalid_debt_note','overlong note rejected before any posting');
 
+-- DB01: verify safe aggregation, canonical opening provenance, and closed prefix.
+select is((select is_opening_debt from public.debts where id='23000000-0000-4000-8000-000000000101'),true,'legacy reference is explicitly marked by authoritative opening RPC');
+select throws_ok($q$select public.apply_opening_debt_sync_event(
+ '10000000-0000-4000-8000-000000000101','db01-unsafe-debt-101','customer','40000000-0000-4000-8000-000000000101',
+ '{"id":"23000000-0000-4000-8000-000000000104","storeId":"10000000-0000-4000-8000-000000000101","partyType":"customer","partyId":"40000000-0000-4000-8000-000000000101","referenceId":"10000000-0000-4000-8000-000000000101","originalAmount":9007199254740991,"remainingAmount":9007199254740991,"dateKey":"2026-12-08","settled":false}'::jsonb)
+$q$,'P0001','opening_debt_party_missing_or_unsafe_balance','aggregate above safe integer is rejected');
+select lives_ok($q$select public.apply_day_close_sync_event('10000000-0000-4000-8000-000000000101','55000000-0000-4000-8000-000000000101',date '2026-12-08',500,500,0,null,'db01-close-opening-101')$q$,'close after opening movements');
+select throws_ok($q$select public.apply_opening_debt_sync_event(
+ '10000000-0000-4000-8000-000000000101','db01-late-customer-101','customer','40000000-0000-4000-8000-000000000101',
+ '{"id":"23000000-0000-4000-8000-000000000105","storeId":"10000000-0000-4000-8000-000000000101","partyType":"customer","partyId":"40000000-0000-4000-8000-000000000101","referenceId":"10000000-0000-4000-8000-000000000101","originalAmount":70,"remainingAmount":70,"dateKey":"2026-12-08","settled":false}'::jsonb)
+$q$,'P0001','inventory_day_closed','closed day rejects late opening debt');
+select throws_ok($q$select public.apply_opening_debt_note_sync_event(
+ '10000000-0000-4000-8000-000000000101','db01-late-supplier-101','supplier','40000000-0000-4000-8000-000000000102',
+ '{"id":"23000000-0000-4000-8000-000000000106","storeId":"10000000-0000-4000-8000-000000000101","partyType":"supplier","partyId":"40000000-0000-4000-8000-000000000102","referenceId":"10000000-0000-4000-8000-000000000101","originalAmount":70,"remainingAmount":70,"dateKey":"2026-12-07","settled":false,"note":"late"}'::jsonb)
+$q$,'P0001','inventory_day_closed','closed prefix also rejects earlier supplier debt with note');
+select lives_ok($q$select public.apply_opening_debt_note_sync_event(
+ '10000000-0000-4000-8000-000000000101','opening-note-e13-101','customer','40000000-0000-4000-8000-000000000101',
+ '{"id":"23000000-0000-4000-8000-000000000103","storeId":"10000000-0000-4000-8000-000000000101","partyType":"customer","partyId":"40000000-0000-4000-8000-000000000101","referenceId":"10000000-0000-4000-8000-000000000101","originalAmount":15,"remainingAmount":15,"dateKey":"2026-12-08","settled":false,"note":"ملاحظة اختبار"}'::jsonb)
+$q$,'completed note replay still works after close');
+select is((select balance from public.customers where id='40000000-0000-4000-8000-000000000101'),85::bigint,'rejected opening debt has no balance effect');
+select is((select count(*) from public.debts where id in ('23000000-0000-4000-8000-000000000104','23000000-0000-4000-8000-000000000105','23000000-0000-4000-8000-000000000106')),0::bigint,'no partial rejected debts');
 select * from finish();
 rollback;
