@@ -354,6 +354,12 @@ it('posts inventory cancellations on their reversal date without rewriting an ea
   expect(await report('2026-12-05','2026-12-06')).toMatchObject({sales:0,costOfGoods:0,profit:0,netPurchaseAmount:0})
   await db.stockMovements.delete('sr')
   expect(await report('2026-12-05')).toMatchObject({unresolvedCancellationCount:1,sales:0})
+  // FIN03-009: an impossible calendar date must not be treated as an
+  // established reversal date or silently normalized into a different month.
+  await db.stockMovements.put({...b,id:'sr',dateKey:'2027-02-30',type:'sale_cancel',productId:'p1',referenceId:'cancel-sale',quantityChange:1,costImpact:100})
+  expect(await report('2026-12-05','2027-03-02')).toMatchObject({unresolvedCancellationCount:1,sales:0,cancelledSalesAmount:0})
+  expect((await db.stockMovements.get('sr'))?.dateKey).toBe('2027-02-30')
+  expect(()=>getReportRange('custom',new Date(),{start:'0000-01-01',end:'2026-12-05'})).toThrow('فترة التقرير غير صالحة')
 })
 
 it('does not include restaurant cancellation revenue in inventory profit or item profitability', async () => {
