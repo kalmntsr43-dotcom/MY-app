@@ -11,7 +11,9 @@ export default function AdminRoute({userId,onSignOut}:{userId:string;onSignOut:(
  const [revision,setRevision]=useState(0)
  useEffect(()=>{
   let active=true,checking=false,generation=0
-  const lock=()=>{++generation;if(active){setAllowed(false);setLoading(false)}}
+  // Disconnect invalidates the pending verification and releases its slot.
+  // A stale completion must not publish or release the new request's slot.
+  const lock=()=>{++generation;checking=false;if(active){setAllowed(false);setLoading(false)}}
   async function verify(){
    if(!navigator.onLine){lock();return}
    if(checking)return
@@ -23,7 +25,7 @@ export default function AdminRoute({userId,onSignOut}:{userId:string;onSignOut:(
     const {data:session,error:sessionError}=await getSupabaseClient().auth.getSession()
     if(active&&epoch===generation)setAllowed(!error&&!sessionError&&data===true&&session.session?.user.id===userId&&navigator.onLine)
    }catch{if(active&&epoch===generation)setAllowed(false)}
-   finally{checking=false;if(active&&epoch===generation)setLoading(false)}
+   finally{if(epoch===generation){checking=false;if(active)setLoading(false)}}
   }
   setLoading(true);setAllowed(false)
   const visible=()=>{if(document.visibilityState==='visible')void verify()}
