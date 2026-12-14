@@ -329,3 +329,47 @@ replayed_counts="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "$restaurant_clo
 refund_after="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "$restaurant_refund_state_sql")"
 [[ "$replayed_counts" == "$counts" && "$refund_after" == "$refund_before" ]] || { echo "FAIL: refund replay changed closed-day state: $replayed_counts / $refund_after"; exit 1; }
 echo 'PASS: DB01 concurrent day close rejects zero-cash cancellation and preserves completed refund replay.'
+
+# FIN03: a non-cash payroll accrual must participate in the same store lock
+# as a day close. Two actual database sessions verify both commit orders.
+PAYROLL_CLOSE_FIRST="$(uuid)"
+PAYROLL_POST_FIRST="$(uuid)"
+psql -X "$DB_URL" -v ON_ERROR_STOP=1 -q <<SQL
+insert into public.stores(id,owner_user_id,name,activity)
+values ('$PAYROLL_CLOSE_FIRST','$USER_ID','FIN03 close first','mixed'),
+       ('$PAYROLL_POST_FIRST','$USER_ID','FIN03 payroll first','mixed');
+SQL
+EMPLOYEE_CLOSE_FIRST="$(run_sql "select public.employee_cloud_create('$PAYROLL_CLOSE_FIRST','Employee A',null,null,null,null,'fin03-close-first-employee');")"
+EMPLOYEE_POST_FIRST="$(run_sql "select public.employee_cloud_create('$PAYROLL_POST_FIRST','Employee B',null,null,null,null,'fin03-post-first-employee');")"
+[[ "$EMPLOYEE_CLOSE_FIRST" =~ ^[a-f0-9-]{36}$ && "$EMPLOYEE_POST_FIRST" =~ ^[a-f0-9-]{36}$ ]] || { echo 'FAIL: FIN03 employee identity'; exit 1; }
+payroll_bonus_sql() {
+  printf "select public.employee_cloud_post_adjustment('%s','%s','bonus_accrual',100,date '2026-12-08','FIN03 bonus',null,'%s');" "$1" "$2" "$3"
+}
+: >"$OUT"
+hold_sql "$(close_sql "$PAYROLL_CLOSE_FIRST" "$(uuid)" 0 'fin03-close-first')" &
+pid=$!
+wait_marker
+if run_sql "$(payroll_bonus_sql "$PAYROLL_CLOSE_FIRST" "$EMPLOYEE_CLOSE_FIRST" 'fin03-late-bonus')" >"$ERR" 2>&1; then
+  wait "$pid"
+  echo 'FAIL: late payroll accrual changed a closed period' >&2
+  exit 1
+fi
+wait "$pid"
+grep -q 'employee_posting_day_closed' "$ERR"
+counts="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "select (select count(*) from public.employee_ledger_entries where store_id='$PAYROLL_CLOSE_FIRST'),(select count(*) from public.audit_logs where store_id='$PAYROLL_CLOSE_FIRST' and action='employee.adjustment.bonus_accrual'),(select count(*) from public.cash_movements where store_id='$PAYROLL_CLOSE_FIRST'),(select count(*) from public.day_closes where store_id='$PAYROLL_CLOSE_FIRST');")"
+[[ "$counts" == '0|0|0|1' ]] || { echo "FAIL: FIN03 late payroll partial writes: $counts"; exit 1; }
+echo 'PASS: FIN03 close-first rejects non-cash payroll accrual without partial ledger, cash or audit writes.'
+
+: >"$OUT"
+hold_sql "$(payroll_bonus_sql "$PAYROLL_POST_FIRST" "$EMPLOYEE_POST_FIRST" 'fin03-bonus-first')" &
+pid=$!
+wait_marker
+run_sql "$(close_sql "$PAYROLL_POST_FIRST" "$(uuid)" 0 'fin03-close-after-payroll')" >/dev/null
+wait "$pid"
+payroll_state_sql="select (select count(*) from public.employee_ledger_entries where store_id='$PAYROLL_POST_FIRST'),(select sum(payable_delta) from public.employee_ledger_entries where store_id='$PAYROLL_POST_FIRST'),(select count(*) from public.cash_movements where store_id='$PAYROLL_POST_FIRST'),(select count(*) from public.day_closes where store_id='$PAYROLL_POST_FIRST');"
+counts="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "$payroll_state_sql")"
+[[ "$counts" == '1|100|0|1' ]] || { echo "FAIL: FIN03 payroll-first reconciliation: $counts"; exit 1; }
+run_sql "$(payroll_bonus_sql "$PAYROLL_POST_FIRST" "$EMPLOYEE_POST_FIRST" 'fin03-bonus-first')" >/dev/null
+replayed_counts="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "$payroll_state_sql")"
+[[ "$counts" == "$replayed_counts" ]] || { echo "FAIL: FIN03 payroll replay changed closed history: $replayed_counts"; exit 1; }
+echo 'PASS: FIN03 payroll-first closes after committed accrual and permits exact replay only.'
