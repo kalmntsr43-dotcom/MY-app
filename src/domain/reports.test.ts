@@ -487,6 +487,31 @@ describe('مقارنة الفترات الزمنية للتقارير', () => {
 })
 
 
+describe('REP08 — report calendar boundaries', () => {
+  it('uses the Aden midnight boundary for daily, monthly and yearly periods', () => {
+    const before = new Date('2026-12-31T20:59:59.999Z')
+    const after = new Date('2026-12-31T21:00:00.000Z')
+    expect(getReportRange('today', before)).toEqual({start:'2026-12-31',end:'2026-12-31'})
+    expect(getReportRange('today', after)).toEqual({start:'2027-01-01',end:'2027-01-01'})
+    expect(getReportRange('month', after)).toEqual({start:'2027-01-01',end:'2027-01-01'})
+    expect(getReportRange('year', after)).toEqual({start:'2027-01-01',end:'2027-01-01'})
+    expect(getReportRange('week', after)).toEqual({start:'2026-12-26',end:'2027-01-01'})
+  })
+
+  it('rejects previous periods outside the supported date domain rather than returning year zero', () => {
+    expect(() => getPreviousReportRange({start:'0000-12-31',end:'0001-01-01'})).toThrow('فترة التقرير غير صالحة للمقارنة')
+    expect(() => getPreviousReportRange({start:'0001-01-01',end:'0001-01-01'})).toThrow('فترة التقرير غير صالحة للمقارنة')
+    expect(getPreviousReportRange({start:'0001-01-02',end:'0001-01-02'})).toEqual({start:'0001-01-01',end:'0001-01-01'})
+  })
+
+  it('preserves the requested month buckets even for valid dates below year 100', async () => {
+    const report = await buildStoreReport('s1','custom',new Date(),{start:'0099-01-15',end:'0099-08-20'})
+    expect(report.dailyTrend.map(item=>item.key)).toEqual(['0099-01','0099-02','0099-03','0099-04','0099-05','0099-06','0099-07','0099-08'])
+    expect(report.dailyTrend[0].start).toBe('0099-01-15')
+    expect(report.dailyTrend[7].end).toBe('0099-08-20')
+  })
+})
+
 describe('التحليلات الزمنية والمطاعم والمخزون والأجور', () => {
   it('يفصل مبيعات المطاعم عن ربح الأصناف ويحسب الاتجاه اليومي مع المرتجعات والمصروفات', async () => {
     const timestamp = '2026-12-06T09:00:00.000Z'
