@@ -98,14 +98,20 @@ try{
       phase='UX09 narrow phone toolbar and keyboard access'
       await page.setViewportSize({width:280,height:740})
       await page.evaluate(()=>document.documentElement.dataset.textSize='large')
+      await page.emulateMedia({reducedMotion:'reduce'})
       const shell=page.locator('.workspace-shell')
       await page.getByRole('button',{name:'هيئة الهاتف',exact:true}).click()
       assert.equal(await shell.getAttribute('data-layout-mode'),'phone')
       const header=page.locator('.workspace-header')
       assert.ok(await header.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Toolbar reflows at narrow width with enlarged text')
-      for(const name of ['هيئة الهاتف','هيئة الكمبيوتر','تقليل الحركة','تسجيل الخروج']){
-        const box=await header.getByRole('button',{name,exact:true}).boundingBox()
-        assert.ok(box && box.x>=-1 && box.x+box.width<=281 && box.width>=44,name+' must remain reachable')
+      for(const control of [
+        ...['هيئة الهاتف','هيئة الكمبيوتر','تقليل الحركة','تسجيل الخروج'].map(name=>header.getByRole('button',{name,exact:true})),
+        header.getByRole('button',{name:/^تفعيل الوضع (النهاري|الليلي)$/}),
+        header.getByRole('link',{name:'إعدادات المحل',exact:true})
+      ]){
+        const box=await control.boundingBox()
+        const name=await control.getAttribute('aria-label')
+        assert.ok(box && box.x>=-1 && box.x+box.width<=281 && box.width>=44 && box.height>=44,name+' must remain reachable: '+JSON.stringify(box))
       }
       const skip=page.getByRole('link',{name:'انتقل إلى محتوى الصفحة',exact:true})
       const clipped=await skip.boundingBox()
@@ -121,6 +127,7 @@ try{
       assert.equal(await shell.getAttribute('dir'),'rtl')
       await page.evaluate(()=>document.documentElement.dataset.textSize='normal')
       await page.setViewportSize({width,height})
+      await page.emulateMedia({reducedMotion:'no-preference'})
       console.log('PASS UX09: narrow 280px phone toolbar, enlarged text, RTL and keyboard skip target.')
     }
     phase='verify persisted setup and correct identity'
