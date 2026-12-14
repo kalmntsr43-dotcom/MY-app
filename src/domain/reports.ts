@@ -684,7 +684,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     if (!bucket) continue
     trendAdd(bucket, 'grossSales', sale.total, 'المبيعات')
     trendAdd(bucket, 'invoiceCount', 1, 'عدد الفواتير')
-    if (sale.sourceType === 'restaurant') {
+    if (isRestaurantSale(sale)) {
       trendAdd(bucket, 'restaurantGrossSales', sale.total, 'مبيعات المطاعم')
     } else {
       trendAdd(bucket, 'inventoryGrossSales', sale.total, 'مبيعات الأصناف')
@@ -695,7 +695,8 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     const bucket = trendBucketFor(returned.dateKey)
     if (!bucket) continue
     trendAdd(bucket, 'returns', returned.totalAmount, 'المرتجعات')
-    if (saleById.get(returned.saleId)?.sourceType === 'restaurant') {
+    const source = saleById.get(returned.saleId)
+    if (source && isRestaurantSale(source)) {
       trendAdd(bucket, 'restaurantReturns', returned.totalAmount, 'مرتجعات المطاعم')
     } else {
       trendAdd(bucket, 'inventoryReturns', returned.totalAmount, 'مرتجعات الأصناف')
@@ -752,7 +753,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     returnedSales,
     costOfGoods,
     unknownCostLineCount,
-    hasUnknownCosts: unknownCostLineCount > 0 || restaurantSales.length > 0 || returns.some(item => saleById.get(item.saleId)?.sourceType === 'restaurant'),
+    hasUnknownCosts: unknownCostLineCount > 0 || restaurantSales.length > 0 || restaurantReturns.length > 0,
     cancelledSalesAmount: sumMoney(saleReversals.map(item => item.totalAmount), 'إلغاءات المبيعات'),
     cancelledPurchaseAmount: sumMoney(purchaseReversals.map(item => item.totalAmount), 'إلغاءات المشتريات'),
     unresolvedCancellationCount: unresolvedCancellations.size,
