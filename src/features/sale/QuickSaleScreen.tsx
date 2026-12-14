@@ -18,7 +18,7 @@ import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Customer, Product, ProductVariant, Sale, SaleQuantityUnit, Store, SuspendedCart } from '../../domain/types'
 import { cartGrossSubtotal, cartSubtotal, estimateCartCost, percentageDiscount, savedSaleProfit, unitQuantity, type CartLine } from './cart'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
-import { createProductBarcodeLookup } from './barcodeLookup'
+import { createProductBarcodeLookup, createVariantBarcodeLookup } from './barcodeLookup'
 import { createPosProductSearch } from './posSearch'
 import { normalizeYemenPhone } from '../../domain/phone'
 import { createArabicReceiptPdf, sharePdfViaSystem, sharePdfViaWhatsApp } from '../../domain/pdfShare'
@@ -247,6 +247,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
   }
 
   const lookupBarcode = useMemo(() => createProductBarcodeLookup(products), [products])
+  const lookupVariantBarcode = useMemo(() => createVariantBarcodeLookup(productVariants), [productVariants])
   const searchCatalog = useMemo(() => createPosProductSearch(products), [products])
   const filtered = useMemo(() => searchCatalog(search), [searchCatalog, search])
 
@@ -350,7 +351,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
   const handleBarcode = useCallback((value: string) => {
     if (paymentOpen || checkoutLock.current || customerLock.current || hasPendingSale) return
     const code = value.trim()
-    const variantMatches = code ? productVariants.filter(item => !item.archived && item.barcode?.trim() === code) : []
+    const variantMatches = lookupVariantBarcode(code)
     const matches = lookupBarcode(code)
     if (variantMatches.length + matches.length > 1) {
       setError('الباركود مرتبط بأكثر من صنف أو وحدة بيع؛ راجع بيانات المنتج قبل البيع')
@@ -368,7 +369,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
     }
     addProduct(match.product, match.unit)
     setError('')
-  }, [products, productVariants, lookupBarcode, addProduct, addVariant, paymentOpen, hasPendingSale])
+  }, [products, lookupBarcode, lookupVariantBarcode, addProduct, addVariant, paymentOpen, hasPendingSale])
 
   async function suspendCart() {
     if (lines.length === 0 || hasPendingSale || checkoutLock.current) return
