@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Product } from '../../domain/types'
-import { findProductBarcodeMatch } from './barcodeLookup'
+import { findProductBarcodeMatch, findProductBarcodeMatches } from './barcodeLookup'
 
 const products: Product[] = [
   {
@@ -36,4 +36,14 @@ describe('ربط باركود المنتج بوحدة البيع الصحيحة'
     expect(findProductBarcodeMatch(products, '  ')).toBeUndefined()
     expect(findProductBarcodeMatch(products, 'UNKNOWN')).toBeUndefined()
   })
+})
+
+it('INV04-006 refuses ambiguous legacy unit/carton codes and duplicated cross-product codes',()=>{
+  const ambiguous={...products[0],barcode:'CARTON-1'}
+  expect(findProductBarcodeMatches([ambiguous],'CARTON-1')).toHaveLength(2)
+  expect(findProductBarcodeMatch([ambiguous],'CARTON-1')).toBeUndefined()
+  const duplicate={...products[1],barcode:'UNIT-1'}
+  expect(findProductBarcodeMatch([products[0],duplicate],'UNIT-1')).toBeUndefined()
+  expect(findProductBarcodeMatch([products[0],{...duplicate,archived:true}],'UNIT-1')).toMatchObject({product:{id:'p1'},unit:'piece'})
+  expect(findProductBarcodeMatches(products,'UNIT-1')).toHaveLength(1)
 })
