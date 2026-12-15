@@ -604,7 +604,7 @@ export default function App() {
         {showActivation && activationError && <p role="alert" className="mx-auto mt-2 max-w-xl rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{activationError}</p>}
       </div>
       </div>
-      <Suspense fallback={<LoadingScreen />}><ShopWorkspace key={sessionUserId} accountEmail={sessionEmail} anonymous={anonymousUser} accountAccess={access} onOpenActivation={()=>{setShowActivation(true);setActivationError("");document.getElementById("account-activation-panel")?.scrollIntoView({block:"start"})}} /></Suspense>
+      <Suspense fallback={<LoadingScreen />}><ShopWorkspace key={sessionUserId} accountAccess={access} accountEmail={sessionEmail} anonymous={anonymousUser} onOpenActivation={()=>{setShowActivation(true);setActivationError("");document.getElementById("account-activation-panel")?.scrollIntoView({block:"start"})}} /></Suspense>
     </>
   );
 }

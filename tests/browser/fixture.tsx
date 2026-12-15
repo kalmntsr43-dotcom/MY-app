@@ -20,7 +20,8 @@ import { EmployeesScreen } from '../../src/features/employees/EmployeesScreen'
 import { adenDateKey } from '../../src/domain/ledger'
 import '../../src/index.css'
 import { RestaurantScreen } from '../../src/features/restaurant/RestaurantScreen'
-import { WorkspaceBar, StorePicker } from '../../src/components/WorkspaceBar'
+import { WorkspaceBar } from '../../src/ShopWorkspace'
+import { StorePicker } from '../../src/components/WorkspaceBar'
 import { useState } from 'react'
 
 const timestamp = new Date().toISOString()
