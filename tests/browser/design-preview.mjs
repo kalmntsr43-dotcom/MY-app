@@ -16,13 +16,13 @@ async function route(path) {
   await page.locator(nav+' a[href="'+path+'"]').evaluate(link=>link.click())
   await page.waitForTimeout(300)
 }
-async function shot(name,width=390,height=844,dark=false) {
+async function shot(name,width=390,height=844,dark=false,keep=false) {
   await page.setViewportSize({width,height})
-  await page.evaluate(async dark=>{
+  await page.evaluate(async ({dark,keep})=>{
     document.documentElement.classList.toggle('dark',dark)
-    window.scrollTo(0,0)
+    if(!keep)window.scrollTo(0,0)
     await document.fonts.ready
-  },dark)
+  },{dark,keep})
   await page.waitForTimeout(200)
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)
   console.log('VIEW',name,width,height,overflow)
@@ -45,6 +45,21 @@ try {
     await route(path)
     await shot(name)
   }
+  await route('/purchases')
+  await page.getByRole('button',{name:'استيراد فاتورة',exact:true}).click()
+  const positionImport = () => page.locator('.invoice-workspace').evaluate(el=>el.scrollIntoView({block:'start'}))
+  await positionImport()
+  await shot('importer',390,844,false,true)
+  const picked = page.waitForEvent('filechooser')
+  await page.getByRole('button',{name:'ملفات متعددة',exact:true}).click()
+  const csv = Buffer.from('الصنف,الباركود,الكمية,الوحدة,التكلفة,الإجمالي\nصنف المتصفح,987654321,2,حبة,100,200\n')
+  await (await picked).setFiles(['الفاتورة الأولى.csv','الثانية.csv'].map(name=>({name,mimeType:'text/csv',buffer:csv})))
+  await positionImport()
+  await shot('queue',390,844,false,true)
+  await page.getByRole('button',{name:'قراءة الفاتورة',exact:true}).click()
+  await page.locator('.invoice-checks').waitFor()
+  await positionImport()
+  await shot('review',390,844,true,true)
   await route('/test-picker')
   await shot('picker')
   await route('/test-bar')
