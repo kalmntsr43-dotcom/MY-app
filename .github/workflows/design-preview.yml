@@ -1,0 +1,42 @@
+name: Design previews
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Design:')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Capture isolated local fixtures on phone and desktop
+        env:
+          VITE_SUPABASE_URL: ""
+          VITE_SUPABASE_ANON_KEY: ""
+          VITE_SUPABASE_KEY: ""
+          PREVIEW_OUT: ${{ runner.temp }}/screens
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/screenshots" --no-save --package-lock=false playwright-core@1.65.2
+          export BROWSER_DRIVER="$RUNNER_TEMP/screenshots/node_modules/playwright-core/index.mjs"
+          node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 4173 --strictPort &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4173/ >/dev/null
+          node tests/browser/design-preview.mjs
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: arabic-preview
+          path: ${{ runner.temp }}/screens
+          retention-days: 7
