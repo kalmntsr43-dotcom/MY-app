@@ -1,9 +1,6 @@
 import './auth.css'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import {
-  ArrowLeft, BarChart3, CalendarCheck, Eye, EyeOff, LockKeyhole, Mail,
-  Package, ShieldCheck, ShoppingCart, Wallet,
-} from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarCheck, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react'
 import { getSupabaseClient, startGoogleSignIn } from '../../supabaseClient'
 import { oauthCallbackFailed } from './googleAuth'
 
@@ -15,28 +12,14 @@ function friendlyAuthError(message: string): string {
   if (value.includes('email not confirmed')) return 'أكد بريدك الإلكتروني أولاً ثم سجّل الدخول.'
   if (value.includes('user already registered')) return 'هذا البريد مسجل مسبقاً. اختر تسجيل الدخول.'
   if (value.includes('password should be at least')) return 'كلمة المرور قصيرة؛ استخدم 8 أحرف على الأقل.'
-  if (value.includes('anonymous') && (value.includes('disabled') || value.includes('not enabled'))) return 'الدخول المجاني المباشر غير مفعّل في إعدادات النظام بعد. فعّل تسجيل الدخول المجهول في Supabase ثم أعد المحاولة.'
+  if (value.includes('anonymous') && (value.includes('disabled') || value.includes('not enabled'))) return 'الدخول المجاني المباشر غير مفعّل في إعدادات النظام بعد. اختر إنشاء حساب بالبريد لبدء التجربة.'
   if (value.includes('rate limit')) return 'محاولات كثيرة خلال وقت قصير. انتظر قليلاً ثم حاول.'
   if (value.includes('network') || value.includes('fetch')) return 'تعذر الاتصال. تحقق من الإنترنت ثم أعد المحاولة.'
   return 'تعذر إكمال العملية. تحقق من البيانات وحاول مرة أخرى.'
 }
 
-const benefits = [
-  { icon: ShoppingCart, title: 'بيع أسرع', detail: 'عمليات يومية مباشرة' },
-  { icon: Package, title: 'مخزون أوضح', detail: 'الأصناف والكميات والنواقص' },
-  { icon: Wallet, title: 'حسابات مرتبة', detail: 'الديون والصندوق والمصروفات' },
-  { icon: BarChart3, title: 'تقارير مفهومة', detail: 'صورة أوضح عن أداء المحل' },
-]
-
-function BalancedBrandArt() {
-  return (
-    <svg className="auth-brand-art" viewBox="0 0 400 230" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-      <g fill="none" stroke="#64dcc1" strokeWidth="1.2" opacity=".11">
-        <circle cx="200" cy="79" r="65" /><circle cx="200" cy="79" r="84" /><circle cx="200" cy="79" r="105" />
-        <path d="M-20 186H50L75 159L98 177L135 138M267 55L294 29L318 49L371 0H410" strokeWidth="2" />
-      </g>
-    </svg>
-  )
+function MarketArt() {
+  return <img className="auth-brand-art" src="/market-at-dawn.svg" width="560" height="424" fetchPriority="high" alt="" />
 }
 
 function BalancedBrandMark() {
@@ -148,23 +131,17 @@ export function AuthScreen() {
       <section className="auth-layout">
         <div className="auth-form-panel">
           <div className="auth-form-card">
-            <div className="auth-mobile-brand">
-              <BalancedBrandArt />
-              <BalancedBrandMark />
-              <span>
-                <span className="auth-brand-title block">دفتر المحل الذكي</span>
-                <span className="auth-brand-subtitle block">نبض تجارتك، كل يوم</span>
-              </span>
-            </div>
-
-            <div>
+            <header className="auth-heading">
               <h1 className="auth-title">{mode === 'reset' ? 'استعادة كلمة المرور' : mode === 'signin' ? 'تسجيل الدخول' : 'إنشاء حساب المالك'}</h1>
-              <p className="auth-description">
-                {mode === 'reset' ? 'أدخل بريد حسابك لإرسال رابط إعادة تعيين كلمة المرور.' : mode === 'signin'
-                  ? 'مرحباً بعودتك، تابع إدارة محلك.'
-                  : 'أنشئ حسابك وابدأ تجربة مجانية لمدة 30 يوماً تلقائياً، دون انتظار موافقة إدارية.'}
-              </p>
-            </div>
+              <button type="button" disabled={busy || guestBusy || googleBusy}
+                onClick={() => changeMode(mode === 'signin' ? 'signup' : 'signin')}
+                className="auth-text-link auth-switch">
+                {mode === 'signin' ? 'إنشاء حساب' : <><ArrowRight size={16} aria-hidden="true" /> سجّل الدخول</>}
+              </button>
+              {mode !== 'signin' && <p className="auth-description">
+                {mode === 'reset' ? 'أدخل بريدك المسجّل لنرسل إليك رابط تغيير كلمة المرور.' : 'ابدأ تجربتك المجانية لمدة 30 يوماً فور إنشاء الحساب.'}
+              </p>}
+            </header>
 
             <form onSubmit={submit}>
               <label className="auth-field">
@@ -215,7 +192,7 @@ export function AuthScreen() {
                 </span>
                 {mode === 'signup' && <span className="auth-password-hint">استخدم 8 أحرف على الأقل.</span>}
               </label>}
-              {mode === 'signin' && <button type="button" disabled={busy || guestBusy || googleBusy} onClick={() => changeMode('reset')} className="auth-text-link mb-3">نسيت كلمة المرور؟</button>}
+              {mode === 'signin' && <button type="button" disabled={busy || guestBusy || googleBusy} onClick={() => changeMode('reset')} className="auth-text-link auth-forgot">نسيت كلمة المرور؟</button>}
 
               {error && <p id="auth-form-error" role="alert" className="auth-message auth-message-error">{error}</p>}
               {notice && <p role="status" className="auth-message auth-message-success">{notice}</p>}
@@ -226,36 +203,24 @@ export function AuthScreen() {
               </button>
             </form>
 
-            {mode !== 'reset' && <div className="auth-alternate-methods my-4 space-y-3">
+            {mode !== 'reset' && <div className="auth-alternate-methods">
               <div className="auth-divider flex items-center gap-3 text-xs"><span className="h-px flex-1"/><span>أو</span><span className="h-px flex-1"/></div>
-              <button type="button" disabled={busy||guestBusy||googleBusy} onClick={()=>void continueWithGoogle()} aria-busy={googleBusy} className="auth-google-button flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border px-4 py-3 text-sm font-bold transition disabled:opacity-60">
+              <button type="button" disabled={busy||guestBusy||googleBusy} onClick={()=>void continueWithGoogle()} aria-busy={googleBusy} className="auth-google-button">
                 <svg viewBox="0 0 48 48" width="21" height="21" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.2h6.7c3.9-3.6 6-8.9 6-15.1Z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.7-5.2a12.2 12.2 0 0 1-18.2-6.4H5.7v5.4A20.1 20.1 0 0 0 24 44Z"/><path fill="#FBBC05" d="M12.6 27.5a12 12 0 0 1 0-7V15H5.7a20 20 0 0 0 0 18l6.9-5.5Z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3l5.9-5.8A20 20 0 0 0 5.7 15l6.9 5.5A12 12 0 0 1 24 12Z"/></svg>
                 {googleBusy?'جارٍ فتح Google...':mode==='signup'?'إنشاء حساب عبر Google':'تسجيل الدخول عبر Google'}
               </button>
-              <p className="auth-google-hint">لديك تجربة حالية؟ ثبّت حسابها من داخل المحل أولاً قبل استخدام Google.</p>
+              <p className="auth-google-hint">لديك تجربة حالية؟ ثبّت حسابها من داخل المحل قبل استخدام Google.</p>
 
             </div>}
 
-            <div className="auth-form-footer">
-              {mode !== 'signin' ? (
-                <p>
-                  لديك حساب بالفعل؟
-                  <button type="button" disabled={googleBusy||busy||guestBusy} onClick={() => changeMode('signin')} className="auth-text-link ms-2">سجّل الدخول</button>
-                </p>
-              ) : (
-                <p>ليس لديك حساب؟ <button type="button" disabled={busy || guestBusy || googleBusy} onClick={() => changeMode('signup')} className="auth-text-link ms-2">إنشاء حساب</button></p>
-              )}
-            </div>
+
             {mode === 'signin' && (
               <section className="auth-trial-card">
                 <div className="auth-trial-head">
-                  <CalendarCheck size={24} aria-hidden="true" />
-                  <div>
-                    <p className="auth-trial-title">تجربة مجانية لمدة 30 يوماً</p>
-                    <p className="auth-trial-subtitle">ابدأ إدارة محلك اليوم</p>
-                  </div>
+                  <CalendarCheck size={19} aria-hidden="true" />
+                  <h2 className="auth-trial-title">تجربة مجانية لمدة 30 يوماً</h2>
                 </div>
-                <p className="auth-trial-copy">دخول مباشر دون بريد إلكتروني أو كلمة مرور. ثبّت حسابك بالبريد المؤكد قبل تسجيل الخروج حتى تستطيع الدخول لاحقاً.</p>
+                <p className="auth-trial-copy">ابدأ دون بريد أو كلمة مرور. ثبّت حسابك ببريد مؤكّد قبل الخروج لتتمكّن من العودة.</p>
                 <button type="button" onClick={() => void startFreeTrial()} disabled={guestBusy || busy || googleBusy} aria-busy={guestBusy} className="auth-trial-button">
                   {guestBusy ? 'جارٍ فتح التجربة...' : 'دخول مجاني مباشر'} {!guestBusy && <ArrowLeft size={15} />}
                 </button>
@@ -267,36 +232,17 @@ export function AuthScreen() {
         </div>
 
         <aside className="auth-story-panel">
-          <BalancedBrandArt />
           <div className="auth-brand">
             <BalancedBrandMark />
-            <span>
-              <span className="auth-brand-title block">دفتر المحل الذكي</span>
-              <span className="auth-brand-subtitle block">نبض تجارتك، كل يوم</span>
-            </span>
-          </div>
-
-          <div className="auth-story-content">
-            <h2 className="auth-story-title">كل ما يحتاجه محلك<br />في مساحة عمل واحدة.</h2>
-            <div className="auth-preview" aria-label="عرض توضيحي لأقسام التطبيق">
-              <div className="auth-preview-head">
-                <span>مساحة عمل المحل</span>
-                <span className="auth-preview-dots"><i /><i /><i /></span>
-              </div>
-              <div className="auth-preview-grid">
-                {benefits.map(({ icon: Icon, title, detail }) => (
-                  <div className="auth-preview-tile" key={title}>
-                    <span className="auth-preview-icon"><Icon size={17} /></span>
-                    <span><span className="auth-preview-label block">{title}</span><span className="auth-preview-hint block">{detail}</span></span>
-                  </div>
-                ))}
-              </div>
+            <div>
+              <strong>دفتر المحل الذكي</strong>
+              <span>نبض تجارتك، كل يوم</span>
             </div>
           </div>
-
-          <div className="auth-story-foot">
-            <ShieldCheck size={15} />
-            <span>تجربة منظمة وواضحة لإدارة نشاطك التجاري</span>
+          <MarketArt />
+          <div className="auth-story-content">
+            <h2>من أوّل بيعة<br />إلى إقفال اليوم.</h2>
+            <p>مبيعاتك ومخزونك وحساباتك في دفتر واحد.</p>
           </div>
         </aside>
       </section>
