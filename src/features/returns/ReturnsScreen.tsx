@@ -1,3 +1,5 @@
+import { ReturnSearch } from './ReturnSearch'
+import { SectionJump } from '../../components/SectionJump'
 import { PagedItems } from '../../components/PagedItems'
 import { useReadSnapshot } from '../../components/useReadSnapshot'
 import { loadReturnSnapshot, emptySnapshot } from './loadReturnSnapshot'
@@ -337,6 +339,7 @@ export function ReturnsScreen({ store }: Props) {
           <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-ds-surface dark:text-slate-300">{dataReady ? confirmedSales.length : '—'} فواتير بيع</span>
           <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-ds-surface dark:text-slate-300">{dataReady ? confirmedPurchases.length : '—'} فواتير شراء</span>
           <button type="button" disabled={busy || loading} onClick={() => void reload()} className="ui-button ui-button-secondary text-xs">تحديث الفواتير</button>
+          <SectionJump target="return-history">عرض سجل التدقيق</SectionJump>
         </div>
       </header>
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">جارٍ تحميل فواتير البيع والشراء وسجل التدقيق...</p>}
@@ -359,6 +362,7 @@ export function ReturnsScreen({ store }: Props) {
             <h3 id="sale-return-title" className="flex items-center gap-2 font-extrabold text-[var(--ds-ink)]"><Package size={20} className="shrink-0 text-[var(--control-focus)]" aria-hidden="true" />مرتجع من عميل</h3>
             <p className="mt-1 text-xs leading-6 text-[var(--ds-muted)]">اختر فاتورة البيع والصنف والكمية، ثم طريقة رد القيمة.</p>
             <div className="mt-3 grid gap-3">
+              {!busy && dataReady && recoveryReady && !pendingReturnAction && <ReturnSearch key={store.id} kind="sale" invoices={confirmedSales} choose={changeSaleInvoice} />}
               <label className="block text-xs font-bold text-[var(--ds-ink)]">فاتورة البيع
           <select className="ui-field mt-1 text-sm" value={saleId} disabled={busy || !dataReady || (pendingReturnAction !== null && pendingReturnAction !== 'sale-return' && pendingReturnAction !== 'sale-cancel')} onChange={(event) => changeSaleInvoice(event.target.value)}>
             <option value="">اختر فاتورة بيع</option>
@@ -393,12 +397,14 @@ export function ReturnsScreen({ store }: Props) {
             <h3 id="purchase-return-title" className="flex items-center gap-2 font-extrabold text-[var(--ds-ink)]"><Truck size={20} className="shrink-0 text-[var(--control-focus)]" aria-hidden="true" />مرتجع إلى مورد</h3>
             <p className="mt-1 text-xs leading-6 text-[var(--ds-muted)]">اختر فاتورة الشراء والصنف والكمية المراد إرجاعها.</p>
             <div className="mt-3 grid gap-3">
+              {!busy && dataReady && recoveryReady && !pendingReturnAction && <ReturnSearch key={store.id} kind="purchase" invoices={confirmedPurchases} choose={changePurchaseInvoice} />}
               <label className="block text-xs font-bold text-[var(--ds-ink)]">فاتورة الشراء
           <select className="ui-field mt-1 text-sm" value={purchaseId} disabled={busy || !dataReady || (pendingReturnAction !== null && pendingReturnAction !== 'purchase-return' && pendingReturnAction !== 'purchase-cancel')} onChange={(event) => changePurchaseInvoice(event.target.value)}>
             <option value="">اختر فاتورة شراء</option>
             {purchases.filter(purchase => purchase.status === 'confirmed' || (pendingReturnAction === 'purchase-cancel' && purchase.id === purchaseId)).map((purchase) => <option key={purchase.id} value={purchase.id}>{purchase.id.slice(0, 8)} · {formatMoney(purchase.total)} · {purchase.dateKey}</option>)}
           </select>
           </label>
+              {selectedPurchase?.supplierInvoiceReference && <p className="return-reference">مرجع المورد الأصلي · <bdi>{selectedPurchase.supplierInvoiceReference}</bdi></p>}
               <label className="block text-xs font-bold text-[var(--ds-ink)]">الصنف المرتجع من الشراء
           <select className="ui-field mt-1 text-sm" value={purchaseProductId} onChange={(event) => { setPurchaseProductId(event.target.value); setPurchaseQuantity('1') }} disabled={busy || !dataReady || !selectedPurchase || (pendingReturnAction !== null && pendingReturnAction !== 'purchase-return')}>
             <option value="">اختر سطر الشراء المرتجع</option>
@@ -434,7 +440,7 @@ export function ReturnsScreen({ store }: Props) {
         {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100" role="status">{success}</p>}
       </section>
 
-      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(16,36,58,0.035)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
+      <section id="return-history" tabIndex={-1} className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(16,36,58,0.035)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-extrabold text-ds-ink dark:text-slate-100">سجل التدقيق</h2>

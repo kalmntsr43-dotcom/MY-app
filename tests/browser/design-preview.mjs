@@ -28,7 +28,7 @@ async function shot(name,width=390,height=844,dark=false,keep=false) {
   console.log('VIEW',name,width,height,overflow)
   const bytes=await page.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:69,animations:'disabled'})
   // Inline thumbnails keep review possible on clients without ZIP support.
-  if (!['expenses','closing','collection','pay','staff','document','image','smallSale','saleDesk','bigHome','cashDark','auth','night','setup','account','picker','settings','admin','darkHome','sale','home','chart','queue','review','importer','pharmacy','restaurant'].includes(name)) return
+  if (!['confirmation','lookup','receipt','history','cashDark','closing','auth','account','home','sale','document','review','chart'].includes(name)) return
   for(const part of bytes.toString('base64').match(/.{1,6000}/g)) console.log('THUMB/'+name+'/'+part)
 }
 try {
@@ -86,6 +86,10 @@ try {
   await page.locator('.debt-jumps button').filter({hasText:'تحصيل دين'}).click()
   await page.waitForTimeout(400)
   await shot('collection',390,844,false,true)
+  await page.locator('#collect-payment select[aria-label="العميل"]').selectOption({index:1})
+  await page.getByLabel('مبلغ التسديد · ر.ي',{exact:true}).fill('30')
+  await page.locator('.payment-reading').evaluate(el=>el.scrollIntoView({block:'center'}))
+  await shot('confirmation',390,844,false,true)
   await route('/cash')
   await page.locator('button[aria-controls="record-expense"]').click()
   await shot('expenses',390,844,false,true)
@@ -125,6 +129,25 @@ try {
   await page.locator('.market-context').click()
   await shot('account')
   await page.keyboard.press('Escape')
+  await page.evaluate(async () => {
+    const {db} = await import('/src/data/db.ts')
+    const now = new Date().toISOString()
+    await db.purchases.put({storeId:'stage3-browser',id:'sample-25',dateKey:now.slice(0,10),status:'confirmed',
+      supplierId:'stage4-supplier',supplierInvoiceReference:'فاتورة ٠٢٥',total:200,creditPaid:200,cashPaid:0,
+      idempotencyKey:'preview-only',createdAt:now,updatedAt:now,
+      lines:[{productId:'stage3-product',quantity:2,unitCost:100,lineTotal:200,unit:'piece'}]})
+  })
+  await route('/returns')
+  const finder = page.locator('#purchase-return-panel .return-search')
+  await finder.locator('summary').click()
+  await finder.locator('input').fill('025')
+  await finder.evaluate(el=>el.scrollIntoView({block:'center'}))
+  await shot('lookup',390,844,false,true)
+  await finder.locator('button').first().click()
+  await page.locator('.return-reference').evaluate(el=>el.scrollIntoView({block:'center'}))
+  await shot('receipt',390,844,false,true)
+  await page.locator('button[aria-controls="return-history"]').click()
+  await shot('history',390,844,false,true)
   await route('/test-restaurant')
   await shot('restaurant')
   await page.goto(origin+'/tests/browser/pharmacy.html?layout=phone')
