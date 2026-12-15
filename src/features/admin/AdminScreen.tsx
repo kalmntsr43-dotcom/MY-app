@@ -1,3 +1,4 @@
+import { AdminNavigator } from './AdminNavigator'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getActorBoundSupabaseClient, getSupabaseClient } from '../../supabaseClient'
 import { SUBSCRIPTION_PLANS, parseActivationDuration, subscriptionDurationLabel } from '../../domain/subscriptionPlans'
@@ -136,20 +137,11 @@ export function AdminScreen({userId}:{userId:string}) {
 
   return (
     <main className="page-admin mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
-      <header className="flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-end sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
-        <div>
-          <p className="text-xs font-extrabold tracking-wide text-ds-action dark:text-teal-300">إدارة الاشتراكات والصلاحيات</p>
-          <h1 className="mt-1 text-2xl font-black tracking-tight text-ds-ink dark:text-slate-100 sm:text-[1.75rem]">إدارة حسابات التطبيق</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">متابعة حالة الحسابات وإصدار أكواد الاشتراك من لوحة تحكم واضحة.</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-bold text-slate-600 shadow-sm dark:border-slate-700 dark:bg-ds-surface dark:text-slate-300">
-          {loading || listError ? 'عدد الحسابات غير متاح حالياً' : `${accounts.length.toLocaleString('en-US')} حساب في الصفحة`}
-        </div>
-      </header>
+      <AdminNavigator count={loading || listError ? undefined : accounts.length} />
 
       <PlatformOverviewPanel userId={userId} revision={managementRevision} />
       <PlatformStoresPanel userId={userId} revision={managementRevision} />
-      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
+      <section id="market-activation" tabIndex={-1} className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="mb-4">
           <h2 className="font-extrabold text-ds-ink dark:text-slate-100">إنشاء كود تفعيل</h2>
           <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">حدد مدة الاشتراك وعدد مرات استخدام الكود. يظهر الكود كاملاً مرة واحدة فقط.</p>
@@ -182,7 +174,7 @@ export function AdminScreen({userId}:{userId:string}) {
         )}
       </section>
 
-      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
+      <section id="market-users" tabIndex={-1} className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-extrabold text-ds-ink dark:text-slate-100">حسابات المستخدمين</h2>

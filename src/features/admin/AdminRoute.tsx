@@ -37,7 +37,7 @@ function VerifiedAdmin({userId,onSignOut}:{userId:string;onSignOut:()=>void}){
   void verify()
   return()=>{active=false;window.clearInterval(timer);window.removeEventListener('online',verify);window.removeEventListener('offline',lock);document.removeEventListener('visibilitychange',visible)}
  },[userId,revision])
- return <div dir="rtl" className="min-h-screen bg-slate-50 text-slate-900">
+ return <div dir="rtl" className="market-admin-shell min-h-screen bg-slate-50 text-slate-900">
   <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-white p-4">
    <strong>إدارة دفتر المحل الذكي</strong>
    <div className="flex flex-wrap gap-3"><Link to="/" className="ui-button ui-button-secondary">العودة للتطبيق</Link><button type="button" onClick={onSignOut} className="ui-button ui-button-secondary">تسجيل الخروج</button></div>

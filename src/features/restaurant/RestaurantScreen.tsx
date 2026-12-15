@@ -1,3 +1,4 @@
+import { SectionJump } from '../../components/SectionJump'
 import { PagedItems } from '../../components/PagedItems'
 import { useSaleLayout, useTableShortcutCount } from '../../components/saleLayoutPreference'
 import { decodeRestaurantDraft, readRestaurantAttempt, prepareRestaurantAttempt, readSettlementAttempt, prepareSettlementAttempt, withRestaurantAttemptLock, repriceRestaurantLines, restaurantFailureMessage, type RestaurantAttempt, type SettlementAttempt } from './restaurantSubmission'
@@ -561,12 +562,15 @@ function ScopedRestaurantScreen({ store }: Props) {
           </div>
           <div className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold">الريال اليمني · ر.ي</div>
         </div>
+        <details className="market-orders">
+          <summary>طلبات اليوم · {ordersToday.length} <span>ملخص القيم</span></summary>
         <div className="restaurant-totals">
           <div className="rounded-xl bg-white/10 p-3"><p className="text-xs text-white/70">طلبات اليوم</p><p className="mt-1 text-xl font-black tabular-nums">{ordersToday.length}</p></div>
           <div className="rounded-xl bg-white/10 p-3"><p className="text-xs text-white/70">قيمة الطلبات غير الملغاة (ليست إيراداً)</p><p className="mt-1 text-xl font-black tabular-nums">{money(orderTotalToday)}</p></div>
           <div className="rounded-xl bg-white/10 p-3"><p className="text-xs text-white/70">قيمة طلبات اليوم المسلّمة (لا تعني التحصيل)</p><p className="mt-1 text-xl font-black tabular-nums">{money(deliveredTotalToday)}</p></div>
           <div className="rounded-xl bg-white/10 p-3"><p className="text-xs text-white/70">قيمة طلبات اليوم المفتوحة</p><p className="mt-1 text-xl font-black tabular-nums">{money(openTotalToday)}</p></div>
         </div>
+        </details>
       </header>
 
       <div className="restaurant-guidance rounded-2xl border border-blue-200 bg-blue-50 p-3 text-sm leading-6 text-blue-900 dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-200">
@@ -585,6 +589,10 @@ function ScopedRestaurantScreen({ store }: Props) {
       </div>}
       {notice && <div role="status" className="restaurant-notice ui-surface px-4 py-3 text-sm font-bold">{notice}</div>}
 
+      {tab === 'orders' && <div className="market-order-jumps">
+        <SectionJump target="market-order-details">تفاصيل الطلب</SectionJump>
+        <SectionJump target="market-order-history">الطلبات المسجلة</SectionJump>
+      </div>}
       <div role="group" aria-label="شاشات المطعم" className={`restaurant-tabs grid ${canManageMenu ? "grid-cols-3" : "grid-cols-2"} gap-2 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-1.5`}>
         <button type="button" onClick={() => setTab('orders')} aria-pressed={tab === 'orders'} className={`${buttonClass} ${tab === 'orders' ? 'ui-button-primary' : 'ui-button-secondary'}`}><ClipboardList size={17} aria-hidden="true" /> البيع السريع / الكاشير</button>
         <button type="button" onClick={() => { setOrderFilter('active'); setTab('kitchen') }} aria-pressed={tab === 'kitchen'} className={`${buttonClass} ${tab === 'kitchen' ? 'ui-button-primary' : 'ui-button-secondary'}`}><ChefHat size={17} aria-hidden="true" /> المطبخ</button>
@@ -668,7 +676,7 @@ function ScopedRestaurantScreen({ store }: Props) {
             </>}
 
             <div className="my-5 border-t border-slate-100" />
-            <h3 className="mb-3 font-extrabold text-slate-800">تفاصيل الطلب</h3>
+            <h3 id="market-order-details" tabIndex={-1} className="mb-3 font-extrabold text-slate-800">تفاصيل الطلب</h3>
             <div className="grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm font-bold text-slate-700">اسم العميل (اختياري)<input className={inputClass} disabled={busy || !!pendingOrderAttempt} value={customerLabel} onChange={(event) => setCustomerLabel(event.target.value)} placeholder="اسم أو رقم مختصر" /></label><label className="space-y-1 text-sm font-bold text-slate-700">رقم الطاولة / السفري<input className={inputClass} disabled={busy || !!pendingOrderAttempt} value={tableLabel} onChange={(event) => setTableLabel(event.target.value)} placeholder="مثال: طاولة 3 أو سفري" /></label></div>
             <div className="order-places" aria-label="اختيار مكان الطلب">
               {['سفري', 'توصيل', ...Array.from({ length: tableShortcutCount }, (_, index) => 'طاولة ' + (index + 1))].map((label) => {
@@ -698,7 +706,7 @@ function ScopedRestaurantScreen({ store }: Props) {
       ) : null}
 
       {tab === 'kitchen' && kitchenRefreshFailed && <p role="alert" className="rounded-xl border border-notice-300 bg-notice-50 p-3 text-sm text-notice-900">تعذر تحديث الطلبات. المعروض آخر بيانات مؤكدة وقد لا يشمل الطلبات الجديدة.</p>}
-      {(tab === 'orders' || tab === 'kitchen') && <section className="space-y-3">
+      {(tab === 'orders' || tab === 'kitchen') && <section id="market-order-history" tabIndex={-1} className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-black text-ds-ink">الطلبات المسجلة</h2><span className="text-xs text-slate-500">{workspace.orders.length} طلب مسجل في قاعدة البيانات</span></div>
         <div className="order-filters flex flex-wrap gap-2" aria-label="تصفية الطلبات">
           {(['active', 'new', 'preparing', 'ready', 'delivered', 'cancelled', 'all'] as const).map((status) => (

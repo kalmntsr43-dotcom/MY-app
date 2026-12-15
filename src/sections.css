@@ -1,0 +1,82 @@
+@media screen {
+  .report-reading,.market-chart-choice,.market-platform-links,.market-order-jumps {
+    display:flex; flex-wrap:wrap; align-items:stretch; gap:6px; margin-block:.7rem;
+  }
+  .report-reading button,.market-chart-choice button,.market-platform-links button,.market-order-jumps button {
+    flex:1 1 88px; display:flex; justify-content:center; align-items:center; min-width:0; min-height:44px;
+    color:var(--control-primary); background:var(--market-tint); padding:.5rem .4rem;
+    font-weight:700; font-size:.87rem; border-radius:13px;
+  }
+  :root .market-chart-choice { max-width:22rem; margin-inline:auto; padding:.3rem; border-radius:16px; background:var(--ds-surface-soft); }
+  .market-chart-choice button { background:none; color:var(--ds-muted); }
+  .market-chart-choice button[aria-pressed=true] { background:var(--control-primary); color:var(--control-ink); }
+  .page-reports .report-reading + div { margin-top:.4rem; }
+  :root .page-reports[data-report-design="merchant"] .report-heading [aria-label="الفترة الزمنية"] {
+    display:flex; flex-wrap:wrap; gap:4px; padding:4px; background:var(--ds-surface); box-shadow:none; border-color:var(--market-rule);
+  }
+  :root .page-reports .report-heading [aria-label="الفترة الزمنية"] button { min-width:0; flex:1 1 70px; padding-inline:6px; border:0; box-shadow:none; }
+  :root .page-reports .report-heading [aria-label="الفترة الزمنية"] button:not([aria-pressed=true]) { background:var(--ds-surface); }
+  :root .page-reports .report-heading .report-actions { gap:4px; }
+  :root .page-reports .report-heading .report-actions button { padding-inline:.45rem; background:var(--ds-surface); color:var(--ds-ink); box-shadow:none; font-size:.84rem; }
+  :root .page-reports[data-report-design="merchant"] #report-financial-summary .merchant-profit-card {
+    background:var(--market-night) !important; color:white; border-radius:21px; border:none; box-shadow:none;
+  }
+  :root .page-reports #report-trends { border-radius:20px; background:var(--ds-surface); box-shadow:none; }
+  :root .page-reports #report-trends [aria-label="إظهار خطوط الرسم"] { margin-top:.6rem; }
+  :root .page-settings > .settings-center-hero[data-market] { color:var(--ds-ink); }
+  :root .page-settings > .settings-center-hero[data-market] > div > p { color:var(--ds-muted) !important; }
+  :root .page-settings > .settings-center-hero[data-market] > .ui-depth-icon { color:var(--control-primary); background:var(--control-soft); }
+  :root .page-settings .settings-current-store { border:0; background:var(--market-tint); padding:.65rem 1rem; border-radius:16px; }
+  :root .page-settings .settings-center-directory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); align-items:start; gap:1.25rem; }
+  .market-settings-group { min-width:0; background:var(--ds-surface); border-radius:18px; border:1px solid var(--market-rule); }
+  .market-settings-group h2 { font-size:.95rem; color:var(--control-primary); padding:1rem 1rem .4rem; }
+  :root .page-settings .market-settings-group .settings-directory-card { background:transparent; border:0; border-radius:0; box-shadow:none; }
+  .market-settings-group .settings-directory-card + .settings-directory-card { border-top:1px solid var(--market-rule) !important; }
+  :root .page-settings .market-settings-group .settings-directory-action { min-height:72px; background:transparent; border:none; border-radius:12px; box-shadow:none; }
+  :root .page-settings .market-settings-group .settings-directory-action:hover { background:var(--market-tint); }
+  :root .page-settings .market-settings-group .settings-palette-preview { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; padding:6px 8px 12px; border:0; }
+  :root .page-settings .settings-palette-preview button { font-size:.78rem; min-width:0; padding-inline:2px; line-height:1.5; overflow-wrap:anywhere; }
+  :root .market-admin-shell { background:var(--ds-canvas); color:var(--ds-ink); }
+  .market-admin-shell > header { color:var(--ds-ink); background:var(--ds-surface); border-color:var(--market-rule); }
+  :root .page-admin > .market-platform-title {
+    background:var(--market-night) !important; color:white; border:0; border-radius:22px; display:flex; gap:1rem;
+    padding:1.4rem; align-items:center; box-shadow:none;
+  }
+  .market-platform-title img { flex:none; width:48px; border-radius:16px; }
+  :root .page-admin .market-platform-title h1 { font-size:1.35rem; margin-block:.5rem; color:white !important; }
+  :root .page-admin .market-platform-title p { font-size:.86rem; color:#c0efed !important; }
+  :root .page-admin > section[id] { scroll-margin-block:1rem; background:var(--ds-surface); border:1px solid var(--market-rule); box-shadow:none; }
+  .market-platform-links button { flex:1 1 135px; }
+  :root .restaurant-premium-page > header.restaurant-premium-header { background:var(--market-night) !important; border-radius:21px; }
+  .market-orders summary { cursor:pointer; padding:.75rem 0; min-height:44px; font-weight:700; font-size:.94rem; }
+  .market-orders { margin-top:.65rem; border-top:1px solid #ffffff36; }
+  .market-orders summary span { margin-inline-start:1rem; color:#b3efdf; font-size:.86rem; }
+  :root .restaurant-premium-page .restaurant-tabs { border-radius:16px; padding:4px; border:1px solid var(--market-rule); box-shadow:none; }
+  .restaurant-premium-page .restaurant-register > section { border-radius:20px; box-shadow:none; }
+  .restaurant-premium-page .restaurant-guidance { border:0; border-inline-start:3px solid var(--azure); border-radius:12px; line-height:1.85; }
+  .restaurant-premium-page .order-places button { border-radius:14px; }
+  :root .ph .ph-home .ph-home-sale { border-radius:18px; margin-bottom:.25rem; }
+  :root .ph .ph-home .ph-hero { background:var(--market-night) !important; border-radius:21px; padding:1.1rem; }
+  :root .ph .ph-home-metrics { gap:0; background:var(--ds-surface); border:1px solid var(--market-rule); border-radius:18px; }
+  :root .ph .ph-home-metrics .ph-home-metric { background:none; border:0; box-shadow:none; min-height:96px; padding:.8rem; }
+  :root .ph :is(.ph-home-header,.ph-screen-header) { padding-block:.4rem .85rem; border-bottom:1px solid var(--ds-line); color:var(--ds-ink); }
+  :root .ph .ph-panel { padding:1rem; border:1px solid var(--market-rule); background:var(--ds-surface); border-radius:18px; box-shadow:none; }
+  :root .ph .ph-tabs { gap:.4rem; }
+  :root .ph .ph-tabs :is(a,button) { min-height:44px; border-radius:14px; }
+  :root .ph .ph-panel input[type=search] { background:var(--market-tint); border:1px solid var(--control-primary); }
+  :root .ph .ph-panel.ph-bill { border-top:3px solid var(--control-primary); }
+}
+@media screen and (max-width:355px) {
+  :root .page-settings .market-settings-group .settings-palette-preview { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .market-platform-title img { width:36px; }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion="off"]) #workspace-content > :is(main,.dashboard-page,.ph,.restaurant-premium-page) {
+    animation:market-arrive .16s ease-out;
+  }
+  :root:not([data-motion="off"]) .market-account[open] { animation:market-sheet .18s ease-out; }
+  :root:not([data-motion="off"]) .market-sale-art { transition:scale .24s ease-out; }
+  :root:not([data-motion="off"]) .daily-sale a:hover .market-sale-art { scale:1.04; }
+}
+@keyframes market-arrive { from { opacity:.96; } to { opacity:1; } }
+@keyframes market-sheet { from { transform:translateY(8px); opacity:.75; } to { transform:translateY(0); opacity:1; } }

@@ -32,6 +32,7 @@ export function ReportsScreen({ store }: Props) {
   const [showAdvancedReports, setShowAdvancedReports] = useReportDetails(store.id)
   const [reportOptionsOpen, setReportOptionsOpen] = useState(false)
   const [trendDetailsOpen, setTrendDetailsOpen] = useState(false)
+  const [chartStyle, setChartStyle] = useState<'bars' | 'line'>('bars')
   const [trendSelection, setTrendSelection] = useState<{ request: string; key: string } | null>(null)
 
   const exportCsv = () => {
@@ -151,7 +152,7 @@ export function ReportsScreen({ store }: Props) {
 
   return (
     <main dir="rtl" data-report-design="merchant" data-report-activity={store.activity} className={`page-reports mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-report-refined' : ''}`}>
-      <header className="report-heading">
+      <header data-market="reports" className="report-heading">
         <FeatureTitle icon={TrendingUp} kind="menu" eyebrow={<> الصورة المالية للمحل · {store.name} · {activityLabels[store.activity]} </>} title="التقارير">
           افهم حركة البيع والنقد والربح من ملخص واحد، ثم راجع التفاصيل عند الحاجة.
         </FeatureTitle>
@@ -192,6 +193,11 @@ export function ReportsScreen({ store }: Props) {
         </div>
       ) : report ? (
         <>
+          <div className="report-reading print:hidden">
+            <button type="button" onClick={() => jumpToReport('report-trends')}>عرض الرسم</button>
+            <button type="button" onClick={() => jumpToReport('report-current-position')}>الأرصدة</button>
+            <button type="button" onClick={() => jumpToReport('report-display-settings')}>خيارات التقرير</button>
+          </div>
           <div className="mt-6 flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
             <span className="h-1.5 w-1.5 rounded-full bg-ds-action"/>
             الفترة من {report.range.start} إلى {report.range.end}
@@ -241,6 +247,10 @@ export function ReportsScreen({ store }: Props) {
                 <p className="mt-1 break-words text-lg font-black tabular-nums text-[var(--report-sales)]">{formatMoney(report.sales)}</p>
               </div>
             </div>
+            <div className="market-chart-choice print:hidden" role="group" aria-label="طريقة عرض الرسم">
+              <button type="button" aria-pressed={chartStyle === 'bars'} onClick={() => setChartStyle('bars')}>أعمدة</button>
+              <button type="button" aria-pressed={chartStyle === 'line'} onClick={() => setChartStyle('line')}>خطوط</button>
+            </div>
             <div className="mt-5 flex flex-wrap gap-2 print:hidden" role="group" aria-label="إظهار خطوط الرسم">
               <button type="button" aria-pressed={visibleTrend.sales} disabled={visibleTrend.sales && !visibleTrend.expenses && !profitTrendVisible} onClick={() => setVisibleTrend(value => ({ ...value, sales: !value.sales }))} className={`report-series-toggle ${visibleTrend.sales ? 'is-active report-series-sales' : ''}`}><span aria-hidden="true"/>المبيعات</button>
               <button type="button" aria-pressed={visibleTrend.expenses} disabled={visibleTrend.expenses && !visibleTrend.sales && !profitTrendVisible} onClick={() => setVisibleTrend(value => ({ ...value, expenses: !value.expenses }))} className={`report-series-toggle ${visibleTrend.expenses ? 'is-active report-series-expenses' : ''}`}><span aria-hidden="true"/>المصروفات</button>
@@ -250,7 +260,7 @@ export function ReportsScreen({ store }: Props) {
               <p className="mt-5 rounded-2xl border border-dashed border-[var(--ds-line)] p-8 text-center text-sm text-[var(--ds-muted)]">لا توجد بيانات زمنية لهذه الفترة.</p>
             ) : (
               <TrendChart key={requestKey} points={trendPoints} selectedIndex={selectedTrendIndex}
-                onSelect={selectTrend} visible={{ ...visibleTrend, profit: profitTrendVisible }} variant="bars" />
+                onSelect={selectTrend} visible={{ ...visibleTrend, profit: profitTrendVisible }} variant={chartStyle} />
             )}
             {selectedTrend && <ReportTrendInspector points={trendPoints} selectedIndex={selectedTrendIndex} onSelect={selectTrend} profitAvailable={report.profitAvailable} />}
             {trendPoints.length > 0 && (

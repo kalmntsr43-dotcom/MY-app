@@ -69,6 +69,16 @@ const sections = [
 
 type SectionId = typeof sections[number]['id']
 
+const directoryGroups: { title:string; sections:SectionId[] }[] = [
+  { title:'التجربة والبيع', sections:['appearance-settings','sale-settings','print-settings','inventory-settings'] },
+  { title:'إدارة العمل', sections:['shop-settings','staff-access','report-details-settings','daily-reminders'] },
+  { title:'الحساب والبيانات', sections:['account-settings','sync-settings','backup-center','data-protection'] },
+]
+
+function sectionKey(value:string) {
+  return value.trim().normalize('NFD').replace(/\p{M}|ـ/gu,'').replace(/ة/g,'ه').toLowerCase()
+}
+
 function SyncStatusPanel({ store }: { store: Store }) {
   const [summary, setSummary] = useState<SyncQueueSummary | null>(null)
   const [cursorDate, setCursorDate] = useState<string | null>(null)
@@ -133,6 +143,12 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
   }
   const [activeSection, setActiveSection] = useState<SectionId | null>(null)
   const [settingsSearch, setSettingsSearch] = useState('')
+  const directory = directoryGroups.map(group => ({
+    ...group,
+    results: group.sections.flatMap(id => availableSections.filter(section =>
+      section.id === id && sectionKey(section.label + ' ' + section.description).includes(sectionKey(settingsSearch))
+    )),
+  })).filter(group => group.results.length > 0)
   const focusTarget = useRef<string | null>(null)
   const activeInfo = sections.find(section => section.id === activeSection)
   function openSection(id: SectionId) {
@@ -509,15 +525,17 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
 
   return (
     <main dir="rtl" className={`page-settings mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
-      <header className="settings-center-hero">
+      <header data-market="settings" className="settings-center-hero">
         <DepthIcon icon={Settings} kind="brand" size="feature" />
-        <div className="min-w-0"><p>دفتر المحل الذكي · مركز التحكم</p><h1>الإعدادات</h1><p>خصص تطبيقك كما تريد</p></div>
+        <div className="min-w-0"><p>ضبط المحل والحساب</p><h1>الإعدادات</h1></div>
       </header>
       {!activeSection ? <>
         <div className="settings-current-store"><StoreIcon size={19} aria-hidden="true" /><div><strong>{store.name}</strong><span>{activityPresentation[store.activity].label} · {({owner:'مالك',manager:'مدير',cashier:'كاشير'})[store.role]}</span></div></div>
         <label className="settings-search-label" htmlFor="settings-search"><Search size={19} aria-hidden="true" /><input id="settings-search" type="search" value={settingsSearch} onChange={event=>setSettingsSearch(event.target.value)} placeholder="ابحث في الإعدادات" aria-label="ابحث في الإعدادات" /></label>
         <nav aria-label="أقسام الإعدادات" className="settings-directory settings-center-directory">
-          {availableSections.filter(section=>!settingsSearch.trim() || (section.label+' '+section.description).includes(settingsSearch.trim())).map(({id,label,description,Icon,kind})=><div key={id} className="settings-directory-card">
+          {directory.map(group => <section key={group.title} className="market-settings-group">
+            <h2>{group.title}</h2>
+            {group.results.map(({id,label,description,Icon,kind})=><div key={id} className="settings-directory-card">
             <button type="button" aria-label={label} aria-controls={id} onClick={()=>openSection(id)} className="settings-directory-action">
               <DepthIcon icon={Icon} kind={kind} size="nav" />
               <span className="settings-directory-copy"><strong>{label}</strong><span>{description}</span></span>
@@ -527,8 +545,14 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
               {([{id:'emerald',label:'زمردي'},{id:'ocean',label:'أزرق محيطي'},{id:'violet',label:'بنفسجي'},{id:'sapphire',label:'ياقوتي'}] as const).map(item=><button key={item.id} type="button" aria-label={'لون '+item.label} aria-pressed={palette===item.id} onClick={()=>choosePalette(item.id)}><span style={{backgroundColor:'var(--palette-'+item.id+')'}}>{palette===item.id && <Check size={19} aria-hidden="true" />}</span><small>{item.label}</small></button>)}
             </div>}
           </div>)}
+          </section>)}
         </nav>
-        {availableSections.every(section=>!(section.label+' '+section.description).includes(settingsSearch.trim())) && <p role="status" className="ui-surface p-4">لا توجد إعدادات مطابقة. جرّب كلمة أخرى.</p>}
+        {!directory.length && <div role="status" className="ui-surface p-4">لا توجد إعدادات مطابقة. جرّب كلمة أخرى.
+          <button type="button" className="ui-button ui-button-secondary w-full mt-3" onClick={() => {
+            setSettingsSearch('')
+            document.getElementById('settings-search')?.focus()
+          }}>مسح البحث</button>
+        </div>}
       </> : <div className="settings-detail-heading">
         <button type="button" className="ui-button ui-button-secondary" onClick={returnToDirectory}><ArrowRight size={18} aria-hidden="true" /> جميع الإعدادات</button>
         <span>{activeInfo?.label}</span>

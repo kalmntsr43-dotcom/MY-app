@@ -21,6 +21,7 @@ import { adenDateKey } from '../../src/domain/ledger'
 import '../../src/index.css'
 import { RestaurantScreen } from '../../src/features/restaurant/RestaurantScreen'
 import { WorkspaceBar } from '../../src/ShopWorkspace'
+import { AdminNavigator } from '../../src/features/admin/AdminNavigator'
 import { StorePicker } from '../../src/components/WorkspaceBar'
 import { useState } from 'react'
 
@@ -98,6 +99,7 @@ async function start() {
         <Link to="/test-auth">اختبار الدخول</Link>
         <Link to="/test-onboarding">اختبار التهيئة</Link>
         <Link to="/test-bar">معاينة الشريط</Link>
+        <Link to="/test-admin-guide">معاينة دليل الإدارة</Link>
         <Link to="/test-picker">معاينة المحلات</Link>
         <Link to="/test-restaurant">معاينة الطلبات</Link>
       </nav>
@@ -115,6 +117,13 @@ async function start() {
         <Route path="/settings" element={<SettingsScreen store={store} onStoreChange={() => { throw new Error("Isolated test must not change active store") }} />} />
         <Route path="/test-auth" element={<AuthScreen />} />
         <Route path="/test-bar" element={<PreviewBar />} />
+        <Route path="/test-admin-guide" element={<main className="page-admin p-3" dir="rtl">
+          <AdminNavigator count={0} />
+          <section id="market-overview" tabIndex={-1} className="p-5">ملخص المنصة</section>
+          <section id="market-store-book" tabIndex={-1} className="p-5">دليل المحلات</section>
+          <section id="market-activation" tabIndex={-1} className="p-5">أكواد التفعيل</section>
+          <section id="market-users" tabIndex={-1} className="p-5">حسابات المستخدمين</section>
+        </main>} />
         <Route path="/test-picker" element={<PreviewBar picker />} />
         <Route path="/test-restaurant" element={<RestaurantScreen store={{ ...store, activity:'restaurant' }} />} />
         <Route path="/test-onboarding" element={<FirstRunWizard onComplete={() => { throw new Error("Unauthenticated discovery must not create a store") }} />} />

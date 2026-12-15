@@ -71,6 +71,11 @@ export function Dashboard({ w }: { w: Workspace }) {
   }))
   return (
     <div className="ph-stack ph-home">
+      {can('/pos') && <Link className="ph-home-sale" to="/pos">
+        <span className="ph-sale-icon"><ScanBarcode size={27} aria-hidden="true" /></span>
+        <span><strong>بيع سريع</strong><small>ابحث عن الدواء أو امسح الباركود</small></span>
+        <ChevronLeft size={20} aria-hidden="true" />
+      </Link>}
       <section className="ph-hero" aria-label="ملخص مبيعات الصيدلية">
         <div className="ph-stack">
           <span className="ph-eyebrow"><Activity size={19} aria-hidden="true" /> دفتر المحل الذكي</span>
@@ -86,6 +91,7 @@ export function Dashboard({ w }: { w: Workspace }) {
           </div>
           <svg className="ph-trend-line" viewBox="0 0 298 70" role="img" aria-label="اتجاه صافي المبيعات في آخر سبعة أيام">
             <line x1="8" y1={zeroY} x2="290" y2={zeroY} stroke="currentColor" opacity=".4" strokeDasharray="4 4" />
+            <line x1={points[selected][0]} y1="4" x2={points[selected][0]} y2="66" stroke="currentColor" strokeDasharray="3 4" opacity=".45" />
             <polyline points={points.map(p => p.join(',')).join(' ')} fill="none" stroke="var(--storefront-graphic)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
             {points.map(([x,y], i) => <circle key={i} cx={x} cy={y} r={i === selected ? 4 : 2.5} fill={i === selected ? 'white' : 'var(--storefront-graphic)'} />)}
           </svg>
@@ -107,11 +113,7 @@ export function Dashboard({ w }: { w: Workspace }) {
           </Link>
         ))}
       </section>
-      {can('/pos') && <Link className="ph-home-sale" to="/pos">
-        <span className="ph-sale-icon"><ScanBarcode size={27} aria-hidden="true" /></span>
-        <span><strong>بيع سريع</strong><small>ابحث عن الدواء أو امسح الباركود</small></span>
-        <ChevronLeft size={20} aria-hidden="true" />
-      </Link>}
+
       <section aria-labelledby="ph-actions-title">
         <h2 id="ph-actions-title" className="ph-home-heading">العمليات اليومية</h2>
         <div className="ph-actions">

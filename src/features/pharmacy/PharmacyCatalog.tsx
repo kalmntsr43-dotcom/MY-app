@@ -1,3 +1,4 @@
+import { SectionJump } from '../../components/SectionJump'
 import { useMemo, useState } from 'react'
 import { FileSpreadsheet, Plus, Search } from 'lucide-react'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
@@ -216,6 +217,7 @@ export function Catalog({ w }: { w: Workspace }) {
   return (
     <div className="ph-split">
       <div className="ph-stack">
+        <SectionJump target="ph-guide-query">البحث في دليل الأصناف</SectionJump>
         <section className="ph-panel">
           <h2>تعريف صنف جديد</h2>
           <Editor w={w} />
@@ -226,7 +228,7 @@ export function Catalog({ w }: { w: Workspace }) {
         <h2>
           <Search size={19} /> دليل الأصناف · {found.length}
         </h2>
-        <input
+        <input id="ph-guide-query"
           className="ui-field"
           type="search"
           placeholder="الاسم أو المادة الفعالة أو الشركة أو الباركود"

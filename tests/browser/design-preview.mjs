@@ -28,6 +28,7 @@ async function shot(name,width=390,height=844,dark=false,keep=false) {
   console.log('VIEW',name,width,height,overflow)
   const bytes=await page.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:69,animations:'disabled'})
   // Inline thumbnails keep review possible on clients without ZIP support.
+  if (['auth','desk','night','small','join','setup','queue','review','picker','account'].includes(name)) return
   for(const part of bytes.toString('base64').match(/.{1,6000}/g)) console.log('THUMB/'+name+'/'+part)
 }
 try {
@@ -60,6 +61,18 @@ try {
   await page.locator('.invoice-checks').waitFor()
   await positionImport()
   await shot('review',390,844,true,true)
+  await route('/test-admin-guide')
+  await shot('admin')
+  await route('/reports')
+  await page.getByRole('button',{name:'عرض الرسم',exact:true}).click()
+  await page.getByRole('button',{name:'خطوط',exact:true}).click()
+  await page.locator('#report-trends').evaluate(el=>el.scrollIntoView({block:'start'}))
+  await shot('chart',390,844,true,true)
+  await route('/')
+  await shot('bigHome',1260,850)
+  await shot('darkHome',375,790,true)
+  await route('/pos')
+  await shot('smallSale',280,740,true)
   await route('/test-picker')
   await shot('picker')
   await route('/test-bar')
@@ -71,5 +84,10 @@ try {
   await shot('restaurant')
   await page.goto(origin+'/tests/browser/pharmacy.html?layout=phone')
   await page.locator('.ph-hero').waitFor()
+  await page.addStyleTag({content:'#root > nav{display:none!important}'})
   await shot('pharmacy')
+  for(const [path,name] of [['/products','phList'],['/pos','phSale'],['/inventory','phLots'],['/reports','phReports']]) {
+    await page.locator('#root > nav a[href="'+path+'"]').evaluate(link=>link.click())
+    await shot(name)
+  }
 } finally {await browser.close()}

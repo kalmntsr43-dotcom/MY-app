@@ -1,3 +1,4 @@
+import { SectionJump } from '../../components/SectionJump'
 import { InvoiceImport, type ImportedDraft } from '../purchases/InvoiceImport'
 import { normalizeSupplierInvoiceReference } from '../purchases/invoiceImport'
 import { useSaleLayout } from '../../components/saleLayoutPreference'
@@ -167,8 +168,9 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
           <h2>
             <Search size={19} /> {buy ? 'أضف سطر توريد' : 'اختر الصنف'}
           </h2>
+          {cart.length > 0 && <SectionJump target="market-ph-bill">مراجعة الفاتورة · {cart.length}</SectionJump>
           {buy && w.store.role !== 'cashier' && <InvoiceImport key={w.store.id} products={w.products} suppliers={w.suppliers} pharmacy today={w.today} disabled={w.busy||!w.ready||Boolean(w.pending)||cart.length>0||Boolean(imported)} onApply={applyImportedDraft} renderDefinition={(row,onSaved,onCancel)=><div className="mt-3"><p>تحقق من تعريف الدواء ووحداته وضابط الصرف. لا يضاف رصيد حتى اعتماد التوريد.</p><Editor w={w} initial={{name:row.name,barcode:row.barcode}} onSaved={onSaved}/><button type="button" disabled={w.busy} className="ph-btn" onClick={onCancel}>رجوع</button></div>}/>}
-          <input
+          <input id="market-ph-search"
             className="ui-field"
             type="search"
             value={query}
@@ -353,10 +355,11 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
           </div>
         </section>
       </div>
-      <section className="ph-panel ph-stack ph-bill">
+      <section id="market-ph-bill" tabIndex={-1} className="ph-panel ph-stack ph-bill">
         <h2>
           <ShoppingBag size={20} /> فاتورة {buy ? 'شراء' : 'بيع'} · {cart.length}
         </h2>
+        <SectionJump target="market-ph-search">العودة إلى البحث عن دواء</SectionJump>
         {imported&&<div className="ph-panel"><p>فاتورة مستوردة تمت مطابقة إجماليها. للتعديل، ألغ المسودة وأعد مراجعة المستند.</p><button type="button" className="ph-btn" disabled={w.busy||Boolean(w.pending)} onClick={()=>{if(w.busy||w.pending)return;setCart([]);setImported(null);setInvoice('');setParty('')}}>إلغاء المسودة المستوردة</button></div>}
         {buy && (
           <label>
