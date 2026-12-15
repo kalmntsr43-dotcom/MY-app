@@ -71,11 +71,6 @@ export function Dashboard({ w }: { w: Workspace }) {
   }))
   return (
     <div className="ph-stack ph-home">
-      {can('/pos') && <Link className="ph-home-sale" to="/pos">
-        <span className="ph-sale-icon"><ScanBarcode size={27} aria-hidden="true" /></span>
-        <span><strong>بيع سريع</strong><small>ابحث عن الدواء أو امسح الباركود</small></span>
-        <ChevronLeft size={20} aria-hidden="true" />
-      </Link>}
       <section className="ph-hero" aria-label="ملخص مبيعات الصيدلية">
         <div className="ph-stack">
           <span className="ph-eyebrow"><Activity size={19} aria-hidden="true" /> دفتر المحل الذكي</span>
@@ -114,6 +109,11 @@ export function Dashboard({ w }: { w: Workspace }) {
         ))}
       </section>
 
+      {can('/pos') && <Link className="ph-home-sale" to="/pos">
+        <span className="ph-sale-icon"><ScanBarcode size={27} aria-hidden="true" /></span>
+        <span><strong>بيع سريع</strong><small>ابحث عن الدواء أو امسح الباركود</small></span>
+        <ChevronLeft size={20} aria-hidden="true" />
+      </Link>}
       <section aria-labelledby="ph-actions-title">
         <h2 id="ph-actions-title" className="ph-home-heading">العمليات اليومية</h2>
         <div className="ph-actions">

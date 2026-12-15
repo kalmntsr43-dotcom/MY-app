@@ -28,7 +28,7 @@ async function shot(name,width=390,height=844,dark=false,keep=false) {
   console.log('VIEW',name,width,height,overflow)
   const bytes=await page.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:69,animations:'disabled'})
   // Inline thumbnails keep review possible on clients without ZIP support.
-  if (['auth','desk','night','small','join','setup','queue','review','picker','account'].includes(name)) return
+  if (!['auth','account','home','reset','join','darkHome','settings','admin','pharmacy','sale','importer','queue','review','bigHome','chart','electronics','clothing','perfume','household','wholesale','mixed','settingsDark','cashDark','saleDesk','bar','restaurant','smallSale','picker','setup'].includes(name)) return
   for(const part of bytes.toString('base64').match(/.{1,6000}/g)) console.log('THUMB/'+name+'/'+part)
 }
 try {
@@ -42,6 +42,13 @@ try {
   await shot('small',280,690)
   await page.getByRole('button',{name:'إنشاء حساب',exact:true}).click()
   await shot('join')
+  await page.getByRole('button',{name:'سجّل الدخول',exact:true}).click()
+  await page.locator('.auth-forgot').click()
+  await shot('reset',320,720)
+  for (const activity of ['electronics','clothing','perfume','household','wholesale','mixed']) {
+    await route('/test-business/'+activity)
+    await shot(activity,320,740)
+  }
   for (const [path,name] of [['/test-onboarding','setup'],['/','home'],['/pos','sale'],['/products','catalog'],['/inventory','stock'],['/debts','debt'],['/purchases','buy'],['/cash','cash'],['/reports','reports'],['/returns','returns'],['/settings','settings'],['/employees','team']]) {
     await route(path)
     await shot(name)
@@ -72,7 +79,12 @@ try {
   await shot('bigHome',1260,850)
   await shot('darkHome',375,790,true)
   await route('/pos')
+  await shot('saleDesk',1200,768)
   await shot('smallSale',280,740,true)
+  await route('/settings')
+  await shot('settingsDark',320,740,true)
+  await route('/cash')
+  await shot('cashDark',375,805,true)
   await route('/test-picker')
   await shot('picker')
   await route('/test-bar')

@@ -594,7 +594,7 @@ function ScopedRestaurantScreen({ store }: Props) {
         <SectionJump target="market-order-history">الطلبات المسجلة</SectionJump>
       </div>}
       <div role="group" aria-label="شاشات المطعم" className={`restaurant-tabs grid ${canManageMenu ? "grid-cols-3" : "grid-cols-2"} gap-2 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-1.5`}>
-        <button type="button" onClick={() => setTab('orders')} aria-pressed={tab === 'orders'} className={`${buttonClass} ${tab === 'orders' ? 'ui-button-primary' : 'ui-button-secondary'}`}><ClipboardList size={17} aria-hidden="true" /> البيع السريع / الكاشير</button>
+        <button type="button" onClick={() => setTab('orders')} aria-pressed={tab === 'orders'} className={`${buttonClass} ${tab === 'orders' ? 'ui-button-primary' : 'ui-button-secondary'}`}><ClipboardList size={17} aria-hidden="true" /> <span>البيع السريع / الكاشير</span></button>
         <button type="button" onClick={() => { setOrderFilter('active'); setTab('kitchen') }} aria-pressed={tab === 'kitchen'} className={`${buttonClass} ${tab === 'kitchen' ? 'ui-button-primary' : 'ui-button-secondary'}`}><ChefHat size={17} aria-hidden="true" /> المطبخ</button>
         {canManageMenu && <button type="button" onClick={() => setTab('menu')} aria-pressed={tab === 'menu'} className={`${buttonClass} ${tab === 'menu' ? 'ui-button-primary' : 'ui-button-secondary'}`}><Menu size={17} aria-hidden="true" /> إدارة القائمة</button>}
       </div>

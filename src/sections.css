@@ -42,6 +42,10 @@
     background:var(--market-night) !important; color:white; border:0; border-radius:22px; display:flex; gap:1rem;
     padding:1.4rem; align-items:center; box-shadow:none;
   }
+  :root .page-admin > header.market-platform-title > div:last-child { background:transparent !important; color:white; min-width:0; border:0; box-shadow:none; }
+  :root .page-settings .market-settings-group .settings-palette-preview button:last-child { grid-column:auto; }
+  :root.dark .quick-sale-page[dir=rtl] > .premium-page-header[data-market="sale"] { background:none !important; }
+  :root .page-inventory .stock-stats > article::after { display:none; }
   .market-platform-title img { flex:none; width:48px; border-radius:16px; }
   :root .page-admin .market-platform-title h1 { font-size:1.35rem; margin-block:.5rem; color:white !important; }
   :root .page-admin .market-platform-title p { font-size:.86rem; color:#c0efed !important; }
@@ -52,6 +56,11 @@
   .market-orders { margin-top:.65rem; border-top:1px solid #ffffff36; }
   .market-orders summary span { margin-inline-start:1rem; color:#b3efdf; font-size:.86rem; }
   :root .restaurant-premium-page .restaurant-tabs { border-radius:16px; padding:4px; border:1px solid var(--market-rule); box-shadow:none; }
+  :root .restaurant-premium-page .restaurant-tabs .ui-button[aria-pressed="true"] {
+    background:var(--control-primary); color:var(--control-ink); border-color:transparent;
+    box-shadow:none; border-radius:12px;
+  }
+  :root .restaurant-premium-page .restaurant-tabs .ui-button[aria-pressed="true"]:hover { background:var(--control-hover); }
   .restaurant-premium-page .restaurant-register > section { border-radius:20px; box-shadow:none; }
   .restaurant-premium-page .restaurant-guidance { border:0; border-inline-start:3px solid var(--azure); border-radius:12px; line-height:1.85; }
   .restaurant-premium-page .order-places button { border-radius:14px; }

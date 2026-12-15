@@ -25,6 +25,7 @@ import { AdminNavigator } from '../../src/features/admin/AdminNavigator'
 import { StorePicker } from '../../src/components/WorkspaceBar'
 import { useState } from 'react'
 
+const businesses = ['electronics','clothing','perfume','household','wholesale','mixed'] as const
 const timestamp = new Date().toISOString()
 const store: Store = {
   id: 'stage3-browser', storeId: 'stage3-browser', name: 'متجر الاختبار المعزول',
@@ -99,6 +100,7 @@ async function start() {
         <Link to="/test-auth">اختبار الدخول</Link>
         <Link to="/test-onboarding">اختبار التهيئة</Link>
         <Link to="/test-bar">معاينة الشريط</Link>
+        {businesses.map(activity => <Link key={activity} to={'/test-business/'+activity}>معاينة {activity}</Link>)}
         <Link to="/test-admin-guide">معاينة دليل الإدارة</Link>
         <Link to="/test-picker">معاينة المحلات</Link>
         <Link to="/test-restaurant">معاينة الطلبات</Link>
@@ -117,6 +119,7 @@ async function start() {
         <Route path="/settings" element={<SettingsScreen store={store} onStoreChange={() => { throw new Error("Isolated test must not change active store") }} />} />
         <Route path="/test-auth" element={<AuthScreen />} />
         <Route path="/test-bar" element={<PreviewBar />} />
+        {businesses.map(activity => <Route key={activity} path={'/test-business/'+activity} element={<HomeDashboard store={{ ...store, activity }} />} />)}
         <Route path="/test-admin-guide" element={<main className="page-admin p-3" dir="rtl">
           <AdminNavigator count={0} />
           <section id="market-overview" tabIndex={-1} className="p-5">ملخص المنصة</section>
