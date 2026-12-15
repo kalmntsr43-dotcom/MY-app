@@ -11,15 +11,27 @@ export const invoiceColumns = ['الصنف','الباركود','الكمية','�
 export type ImportRow = { name: string; barcode: string; quantity: string; unit: string; cost: string; total: string; lot: string; expiry: string; made: string; location: string }
 const fields: (keyof ImportRow)[] = ['name','barcode','quantity','unit','cost','total','lot','expiry','made','location']
 const norm = (v: unknown) => String(v ?? '').trim().replace(/\s+/g,' ')
-const aliases: Record<string,keyof ImportRow> = {
-  'الصنف':'name','اسم الصنف':'name','اسم المنتج':'name','product':'name','product name':'name','item name':'name','المنتج':'name','الدواء':'name','اسم الدواء':'name','item':'name','description':'name',
-  'الباركود':'barcode','barcode':'barcode','الكمية':'quantity','quantity':'quantity','qty':'quantity',
-  'الوحدة':'unit','unit':'unit','وحدة الشراء':'unit','التكلفة':'cost','تكلفة الوحدة':'cost','سعر الوحدة':'cost','سعر الشراء':'cost','تكلفة الوحدة الأساسية':'cost','price':'cost','unit cost':'cost','unit price':'cost',
-  'الإجمالي':'total','إجمالي البند':'total','إجمالي الصنف':'total','line total':'total','اجمالي':'total','المبلغ':'total','total':'total','amount':'total',
-  'التشغيلة':'lot','رقم التشغيلة':'lot','batch':'lot','lot':'lot','الصلاحية':'expiry','تاريخ الصلاحية':'expiry','expiry':'expiry',
-  'الإنتاج':'made','تاريخ الإنتاج':'made','production':'made','موقع التخزين':'location','location':'location',
+// Normalize headers only. Original product names, barcodes, lot and supplier
+// references retain their exact imported spelling and leading zeros.
+const headerKey=(value:unknown)=>norm(value).normalize('NFKC').toLowerCase()
+  .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'')
+  .replace(/[\u0640\u064b-\u065f\u0670]/g,'')
+  .replace(/[أإآٱ]/g,'ا').replace(/\s+/g,' ').trim().replace(/[:：.]$/,'').trim()
+const aliasGroups: Record<keyof ImportRow,string[]> = {
+  name:['الصنف','اسم الصنف','اسم المنتج','المنتج','الدواء','اسم الدواء','البيان','الوصف','وصف الصنف','المادة','اسم المادة','اسم السلعة','product','product name','item name','item','description','item description','article'],
+  barcode:['الباركود','باركود','رمز الباركود','الرمز الشريطي','barcode','bar code','ean','upc'],
+  quantity:['الكمية','كمية','العدد','عدد','عدد الوحدات','quantity','qty','qtty','count'],
+  unit:['الوحدة','وحدة','وحدة الشراء','وحدة القياس','نوع الوحدة','unit','uom','unit of measure'],
+  cost:['التكلفة','تكلفة الوحدة','سعر الوحدة','سعر الشراء','تكلفة الوحدة الأساسية','سعر الحبة','سعر القطعة','price','unit cost','unit price','purchase price','rate'],
+  total:['الإجمالي','إجمالي البند','إجمالي الصنف','اجمالي','المبلغ','قيمة البند','القيمة الإجمالية','إجمالي المبلغ','line total','total','amount','line amount','extended price'],
+  lot:['التشغيلة','رقم التشغيلة','رقم الدفعة','الدفعة','batch','batch no','batch number','lot','lot no','lot number'],
+  expiry:['الصلاحية','تاريخ الصلاحية','تاريخ الانتهاء','انتهاء الصلاحية','expiry','expiry date','expiration date','exp date'],
+  made:['الإنتاج','تاريخ الإنتاج','تاريخ التصنيع','production','production date','manufacture date','mfg date'],
+  location:['موقع التخزين','location','storage location'],
 }
-export function invoiceColumn(value:unknown):keyof ImportRow|undefined {return aliases[norm(value).toLowerCase().replace(/[\u200e\u200f\u202a-\u202e]/g,'')]}
+const aliases=new Map<string,keyof ImportRow>()
+for(const key of fields) for(const label of aliasGroups[key]) aliases.set(headerKey(label),key)
+export function invoiceColumn(value:unknown):keyof ImportRow|undefined {return aliases.get(headerKey(value))}
 export function invoiceHeader(cells: unknown[]): (keyof ImportRow)[] | null {
   const keys = cells.map(invoiceColumn)
   if (keys.some(k=>!k) || new Set(keys).size!==keys.length || !['name','quantity','unit','cost','total'].every(k=>keys.includes(k as keyof ImportRow))) return null
