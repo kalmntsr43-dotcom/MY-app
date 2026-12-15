@@ -1,10 +1,10 @@
 import { useScopedFlag } from './components/useScopedFlag'
-import { activityPresentation } from './components/activityPresentation'
+import { WorkspaceBar, StorePicker } from './components/WorkspaceBar'
+import { SectionFinder } from './components/SectionFinder'
+import { hasPendingTrialUpgrade } from './features/auth/trialIdentityState'
 import { lazy, Suspense, useEffect, useEffectEvent, useCallback, useMemo, useRef, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { ChevronLeft, LogOut, Menu, Monitor, Moon, Pause, Play, Settings, Smartphone, Store, Sun, X } from 'lucide-react'
-import { setMotionEnabled, useMotionEnabled, useSystemReducedMotion } from './components/appearance'
-import { StoreMark } from './components/StoreMark'
+import { ChevronLeft, Menu, X } from 'lucide-react'
 import { db } from './data/db'
 import { getActorBoundSupabaseClient, getSupabaseClient } from './supabaseClient'
 import type { Store as StoreType } from './domain/types'
@@ -111,16 +111,17 @@ function WorkspaceError({ message, retry, signOut }: { message: string; retry: (
   )
 }
 
-export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAccess, onOpenActivation }: {
+export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAccess, onOpenActivation, accountEmail, anonymous }: {
+  accountEmail?: string
+  anonymous?: boolean
   offlineAccess?: OfflineLease
   onOfflineLock?: () => void
   accountAccess?: AccessState
   onOpenActivation?: () => void
 } = {}) {
   const { dark, toggleDark, mode, setMode } = useWorkspaceTheme()
-  const motionEnabled = useMotionEnabled()
-  const systemReducedMotion = useSystemReducedMotion()
-  const effectiveMotion = motionEnabled && !systemReducedMotion
+  const trialExit = useRef<HTMLDialogElement>(null)
+  const [leaving, setLeaving] = useState(false)
   const [store, setActiveStore] = useState<StoreType | null>(null)
   const activeStoreKey = useRef(ACTIVE_STORE_KEY)
   const [workspaceUserId, setWorkspaceUserId] = useState<string | null>(null)
@@ -183,13 +184,20 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
     setError(new WorkspaceAccessChangedError().message)
   }
 
-  async function handleSignOut() {
+  async function handleSignOut(confirmed = false) {
     if (offlineAccess) { onOfflineLock?.(); return }
+    if (leaving) return
+    if (!confirmed && trialExit.current && workspaceUserId && (anonymous || hasPendingTrialUpgrade(workspaceUserId))) {
+      trialExit.current.showModal()
+      return
+    }
+    setLeaving(true)
     workspaceEpoch.current += 1
     try {
       const { error: signOutError } = await getSupabaseClient().auth.signOut()
       if (signOutError) throw signOutError
     } catch {
+      setLeaving(false)
       setError('تعذر تأكيد تسجيل الخروج. تحقق من الاتصال وحاول مجدداً. بيانات المحل محفوظة.')
     }
   }
@@ -494,36 +502,42 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
     }
   }, [loading, error, store, layoutMode])
 
+  const account = offlineAccess ? 'العمل المحلي' : anonymous ? 'حساب تجربة مؤقت' : accountEmail || 'حساب المحل'
+  const exitDialog = <dialog ref={trialExit} dir="rtl" className="market-account" aria-labelledby="leave-title">
+    <header><h2 id="leave-title">قبل أن تغادر التجربة</h2></header>
+    <p>قد تفقد الوصول إلى محلك إن خرجت قبل تثبيت البريد وكلمة المرور. يمكنك إكمال الربط من هذا الجهاز الآن.</p>
+    <button type="button" onClick={() => {
+      trialExit.current?.close()
+      const button = document.querySelector<HTMLButtonElement>('#trial-identity button')
+      if (button?.getAttribute('aria-expanded') === 'false') button.click()
+      button?.focus()
+      button?.scrollIntoView({ block: 'center' })
+    }}>العودة لتثبيت الحساب</button>
+    <button type="button" onClick={() => trialExit.current?.close()}>إلغاء</button>
+    <button type="button" className="market-exit" onClick={() => { trialExit.current?.close(); void handleSignOut(true) }}>متابعة تسجيل الخروج</button>
+  </dialog>
+  if (leaving) return <div className="market-loading" role="status" dir="rtl">جارٍ تسجيل الخروج…<progress aria-label="تسجيل الخروج" /></div>
   if (loading) return <LoadingWorkspace />
-  if (error) return <WorkspaceError message={error} retry={retryLoad} signOut={() => void handleSignOut()} />
-  if (!store && availableStores.length > 0) {
-    return (
-      <main dir="rtl" className="mx-auto max-w-xl space-y-4 p-6">
-        <h1 className="text-xl font-bold">اختر المحل الذي تريد فتحه</h1>
-        {availableStores.map(item => (
-          <button key={item.id} type="button" className="ui-button ui-button-secondary w-full !justify-start text-start" onClick={() => {
-            setStore(item)
-            localStorage.setItem(activeStoreKey.current, item.id)
-          }}>{item.name}</button>
-        ))}
-        <button type="button" onClick={() => void handleSignOut()} className="rounded-xl border px-4 py-2">{offlineAccess ? 'قفل العمل المحلي' : 'تسجيل الخروج'}</button>
-      </main>
-    )
+  if (error) return <>{exitDialog}<WorkspaceError message={error} retry={retryLoad} signOut={() => void handleSignOut()} /></>
+  const context = {
+    account, admin: isAdmin, offlineAccess: Boolean(offlineAccess), availableStores,
+    onExit: () => void handleSignOut(),
+    onChoose: (next: StoreType) => {
+      setStore(next)
+      localStorage.setItem(activeStoreKey.current, next.id)
+    },
   }
+  if (!store && availableStores.length > 0) return <>{exitDialog}<StorePicker {...context} /></>
   if (!store && offlineAccess) return <WorkspaceError message="لا يوجد محل محفوظ ضمن التصريح." retry={retryLoad} />
   if (!store) {
     return (
       <div dir="rtl" className="min-h-screen bg-ds-canvas">
-        <div className="mx-auto max-w-3xl px-4 pt-8 text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-ds-ink shadow-sm">
-            <Store size={17} /> دفتر المحل الذكي
-          </div>
-          {isAdmin&&<NavLink to="/admin" className="mx-auto mt-4 block w-fit rounded-xl border bg-white px-4 py-2 font-bold">إدارة النظام</NavLink>}
-          <h1 className="mt-5 text-2xl font-black text-slate-900">لنجهّز محلك بطريقة صحيحة</h1>
-          <p className="mt-2 text-sm leading-7 text-slate-600">خطوات بسيطة لإضافة بيانات المحل ورصيد الصندوق والمخزون والديون الافتتاحية.</p>
-          <button type="button" onClick={() => void handleSignOut()} className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-600">
-            تسجيل الخروج
-          </button>
+        {exitDialog}
+        <div className="market-intro">
+          <h1 className="sr-only">لنجهّز محلك بطريقة صحيحة</h1>
+          <bdi>{account}</bdi>
+          {isAdmin && <NavLink to="/admin">إدارة النظام</NavLink>}
+          <button type="button" onClick={() => void handleSignOut()}>تسجيل الخروج</button>
         </div>
         {workspaceUserId && <StaffInvitationsPanel userId={workspaceUserId} onGate={setInvitationGate} onChanged={()=>window.location.reload()} />}
         {invitationGate==='clear' && hasMemberships && <p role="status" className="mx-auto mt-4 max-w-xl rounded-xl border bg-white p-4 text-center text-sm">لا توجد عضوية نشطة تتيح فتح محل لهذا الحساب. راجع مالك المحل أو حدّث صلاحية العضوية. لم ننشئ محلاً جديداً ولم نحذف أي بيانات.</p>}
@@ -549,60 +563,9 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
           target.scrollIntoView({ block: 'start', behavior: 'instant' })
         }}>انتقل إلى محتوى الصفحة</a>
       <DatabaseLifecycleNoticeBanner />
-      <header ref={headerRef} className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-ds-surface/95">
-        <div className="workspace-header-row mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
-          <div className="flex min-w-0 items-center gap-3">
-            <NavLink to={store.role === 'cashier' ? '/pos' : '/'} aria-label={store.role === 'cashier' ? 'العودة إلى البيع والطلبات' : 'العودة إلى الرئيسية'} className="store-mark">
-              <StoreMark />
-            </NavLink>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-black text-[var(--ds-ink)] sm:text-base">دفتر المحل الذكي</p>
-              <p className="truncate text-xs text-[var(--ds-muted)]">{store.name} <span className="mx-1 rounded-full bg-ds-action-soft px-2 py-0.5 text-[10px] font-extrabold text-ds-action">{activityPresentation[store.activity].label}</span> <span className="mx-1 text-[var(--ds-muted)]" aria-hidden="true">/</span> {activeNavigation.label}{store.syncStatus === 'pending_link' ? ' · بانتظار الربط السحابي' : ''}</p>
-            </div>
-          </div>
-          <div className="hidden min-w-0 items-center gap-2 rounded-full border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] px-3 py-2 text-xs font-semibold text-[var(--ds-muted)] xl:flex">
-            <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-[var(--ds-muted)]" />
-            {store.syncStatus === 'pending_link' ? 'محفوظ على هذا الجهاز · بانتظار الربط السحابي' : 'إدارة المحل'}
-          </div>
-          <div className="workspace-header-actions flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
-            <div role="group" aria-label="هيئة العرض" className="workspace-layout-switch inline-flex shrink-0 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-900">
-              {(['phone','desktop'] as const).map(value => <button key={value} type="button" aria-pressed={layoutMode === value} aria-label={value === 'phone' ? 'هيئة الهاتف' : 'هيئة الكمبيوتر'} title={value === 'phone' ? 'هيئة الهاتف' : 'هيئة الكمبيوتر'} onClick={() => setLayoutMode(value)} className="workspace-layout-option flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-lg px-2 text-xs font-bold">
-                {value === 'phone' ? <Smartphone size={17} aria-hidden="true" /> : <Monitor size={17} aria-hidden="true" />}<span className="hidden xl:inline">{value === 'phone' ? 'هاتف' : 'كمبيوتر'}</span>
-              </button>)}
-            </div>
-            {availableStores.length > 1 && (
-              <select aria-label="تبديل المحل" value={store.id} onChange={(event) => {
-                const selected = availableStores.find((item) => item.id === event.target.value)
-                if (selected) { setStore(selected); localStorage.setItem(activeStoreKey.current, selected.id) }
-              }} className="ui-field workspace-store-select text-xs font-bold">
-                {availableStores.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.syncStatus === 'pending_link' ? `${item.name} · محلي (بانتظار الربط)` : `${item.name} · سحابي`}
-                  </option>
-                ))}
-              </select>
-            )}
-            <button type="button" className="motion-preference ui-button ui-button-secondary w-12 shrink-0 !px-0"
-              aria-label="تقليل الحركة" aria-pressed={!effectiveMotion} disabled={systemReducedMotion}
-              title={systemReducedMotion ? 'تقليل الحركة مفعّل من إعدادات الجهاز' : motionEnabled ? 'تقليل الحركة' : 'تشغيل الحركة'}
-              onClick={() => setMotionEnabled(!motionEnabled)}>
-              {effectiveMotion ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
-            </button>
-            <button type="button" onClick={toggleDark} aria-label={dark ? "تفعيل الوضع النهاري" : "تفعيل الوضع الليلي"} aria-pressed={dark} title={dark ? "الوضع النهاري" : "الوضع الليلي"} className="ui-button ui-button-secondary w-12 shrink-0 !px-0">{dark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}</button>
-            {!offlineAccess && canOpenWorkspaceRoute(store.role, '/settings') && <NavLink to="/settings" aria-label="إعدادات المحل" className="ui-button ui-button-secondary !px-3 text-xs">
-              <Settings size={16} aria-hidden="true" /><span className="hidden sm:inline">الإعدادات</span>
-            </NavLink>}
-            <button type="button" onClick={() => void handleSignOut()} aria-label={offlineAccess ? 'قفل العمل المحلي' : 'تسجيل الخروج'} className="ui-button ui-button-secondary !px-3 text-xs">
-              <LogOut size={16} aria-hidden="true" /><span className="hidden sm:inline">{offlineAccess ? 'قفل' : 'خروج'}</span>
-            </button>
-            {layoutMode === 'desktop' && (
-              <button type="button" onClick={() => setLayoutMode('phone')} aria-label="العودة السريعة إلى وضع الهاتف" className="workspace-mode-return fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 z-[60] hidden min-h-12 items-center gap-2 rounded-full border border-ds-action/20 bg-white px-4 text-sm font-extrabold text-ds-action shadow-[0_8px_24px_rgba(16,36,58,.18)]">
-                <Smartphone size={18} aria-hidden="true" /> وضع الهاتف
-              </button>
-            )}
-          </div>
-        </div>
-      </header>
+      {exitDialog}
+      <WorkspaceBar {...context} headerRef={headerRef} store={store} section={activeNavigation.label}
+        layoutMode={layoutMode} setLayoutMode={setLayoutMode} dark={dark} toggleDark={toggleDark} onPlan={onOpenActivation} />
 
       {!online && <div role="status" className="mx-3 mt-2 rounded-xl border border-notice-300 bg-notice-50 px-3 py-2 text-sm text-notice-950 dark:border-notice-800 dark:bg-notice-950 dark:text-notice-100">{store.activity === 'restaurant' ? 'لا يوجد اتصال. حفظ طلبات المطعم يحتاج إلى الإنترنت حالياً وتأكيد الخادم؛ المحاولة غير المؤكدة لا تُرسل تلقائياً.' : 'لا يوجد اتصال. العمليات التي تدعم الحفظ المحلي ستبقى على الجهاز حتى عودة الاتصال.'}</div>}
       {(syncNotice || productSyncConflict) && (
@@ -637,10 +600,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
 
       <div className="mx-auto flex max-w-[1600px]">
         <aside className="workspace-sidebar sticky top-[var(--workspace-header-height,68px)] hidden h-[calc(100vh-var(--workspace-header-height,68px))] w-[272px] shrink-0 flex-col overflow-y-auto border-e border-slate-200 bg-white px-3 py-4 lg:flex">
-          <div className="mb-5 rounded-2xl border border-slate-100 bg-gradient-to-br from-ds-surface to-ds-surface-soft p-3.5">
-            <p className="text-xs font-bold text-[var(--ds-muted)]">المحل الحالي</p>
-            <p className="mt-1 break-words text-sm font-black text-[var(--ds-ink)]">{store.name}</p>
-          </div>
+          <SectionFinder key={store.id} store={store} groups={visibleNavigationGroups} />
           <nav aria-label="القائمة الرئيسية" className="space-y-6">
             {visibleNavigationGroups.map((group) => (
               <div key={group.title}>
@@ -720,11 +680,12 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
             <div className="mb-3 flex items-center justify-between gap-3">
               <div>
                 <h2 id="mobile-more-title" className="break-words font-black text-[var(--ds-ink)]">كل أقسام المحل</h2>
-                <p className="mt-1 text-xs text-[var(--ds-muted)]">اختر القسم الذي تريد العمل فيه</p>
+                <p className="mt-1 text-xs text-[var(--ds-muted)]">{store.name} · {activeNavigation.label}</p>
               </div>
               <button type="button" onClick={() => setMoreOpen(false)} aria-label="إغلاق قائمة الأقسام" className="ui-button ui-button-secondary w-12 shrink-0 !px-0"><X size={18} aria-hidden="true" /></button>
             </div>
-            <div className="space-y-5">
+            <SectionFinder store={store} groups={visibleNavigationGroups} onSelect={() => setMoreOpen(false)} />
+            <div className="space-y-5 market-section-links">
               {visibleNavigationGroups.map((group) => {
                 const items = group.items.filter((item) => !mobilePrimary.includes(item.to))
                 if (!items.length) return null
@@ -738,6 +699,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
                           <NavLink
                             key={item.to}
                             to={item.to}
+                            onClick={() => setMoreOpen(false)}
                             end={item.to === '/'}
                             className={({ isActive }) => `flex min-w-0 min-h-14 items-center gap-2 rounded-xl border px-3 text-sm font-bold transition ${isActive ? 'border-ds-brand-deep bg-ds-brand-deep text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'}`}
                           >

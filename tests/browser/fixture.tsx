@@ -19,6 +19,9 @@ import { SettingsScreen } from '../../src/features/settings/SettingsScreen'
 import { EmployeesScreen } from '../../src/features/employees/EmployeesScreen'
 import { adenDateKey } from '../../src/domain/ledger'
 import '../../src/index.css'
+import { RestaurantScreen } from '../../src/features/restaurant/RestaurantScreen'
+import { WorkspaceBar, StorePicker } from '../../src/components/WorkspaceBar'
+import { useState } from 'react'
 
 const timestamp = new Date().toISOString()
 const store: Store = {
@@ -31,6 +34,22 @@ const product: Product = {
   unitBarcode: '987654321', quantity: 5, stockValue: 500, lastKnownCost: 100,
   unit: 'piece', unitsPerCarton: 12, retailPrice: 150, wholesalePrice: 130,
   reorderLevel: 2, archived: false, createdAt: timestamp, updatedAt: timestamp,
+}
+function PreviewBar({ picker = false }: { picker?: boolean }) {
+  const [current, choose] = useState(store)
+  const [layout, change] = useState<'phone' | 'desktop'>('phone')
+  const context = {
+    account: 'owner@example.invalid', admin: false, offlineAccess: false,
+    availableStores: [store, { ...store, name: 'فرع الميناء', id: 'harbour' }],
+    onExit: () => { throw new Error('Preview has no login session') }, onChoose: choose,
+  }
+  return picker ? <StorePicker {...context} /> : (
+    <div dir="rtl" className="workspace-shell" data-layout-mode={layout}>
+      <WorkspaceBar {...context} store={current} section="الرئيسية" layoutMode={layout} setLayoutMode={change}
+        dark={false} toggleDark={() => document.documentElement.classList.toggle('dark')} />
+      <HomeDashboard store={current} />
+    </div>
+  )
 }
 async function start() {
   if (!await db.stores.get(store.id)) {
@@ -77,6 +96,9 @@ async function start() {
         <Link to="/employees">اختبار الموظفون</Link>
         <Link to="/test-auth">اختبار الدخول</Link>
         <Link to="/test-onboarding">اختبار التهيئة</Link>
+        <Link to="/test-bar">معاينة الشريط</Link>
+        <Link to="/test-picker">معاينة المحلات</Link>
+        <Link to="/test-restaurant">معاينة الطلبات</Link>
       </nav>
       <Routes>
         <Route path="/" element={<HomeDashboard store={store} />} />
@@ -91,6 +113,9 @@ async function start() {
         <Route path="/employees" element={<EmployeesScreen store={store} />} />
         <Route path="/settings" element={<SettingsScreen store={store} onStoreChange={() => { throw new Error("Isolated test must not change active store") }} />} />
         <Route path="/test-auth" element={<AuthScreen />} />
+        <Route path="/test-bar" element={<PreviewBar />} />
+        <Route path="/test-picker" element={<PreviewBar picker />} />
+        <Route path="/test-restaurant" element={<RestaurantScreen store={{ ...store, activity:'restaurant' }} />} />
         <Route path="/test-onboarding" element={<FirstRunWizard onComplete={() => { throw new Error("Unauthenticated discovery must not create a store") }} />} />
       </Routes>
     </MemoryRouter>,

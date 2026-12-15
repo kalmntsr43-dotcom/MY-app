@@ -1,0 +1,94 @@
+.market-intro,.market-admin { display:flex; gap:.8rem; align-items:center; justify-content:center; flex-wrap:wrap; color:var(--ds-ink); }
+.market-intro { padding:.35rem 1rem; background:var(--ds-surface); font-size:.86rem; overflow-wrap:anywhere; }
+.market-intro :is(a,button),.market-admin { display:inline-flex; align-items:center; color:var(--control-primary); min-height:44px; font-weight:700; }
+.market-picker,.market-account {
+  margin:auto; max-width:min(28rem,100% - 1.5rem); width:100%; padding:0 1rem 1rem;
+  border:0; border-radius:24px; background:var(--ds-surface); color:var(--ds-ink);
+  box-shadow:var(--ds-shadow-2); overflow-wrap:anywhere;
+}
+.market-picker { margin-block:6svh; text-align:center; }
+.market-account { max-height:90dvh; overscroll-behavior:contain; }
+.market-account::backdrop { background:#061832a6; backdrop-filter:blur(3px); }
+.market-picker > header,.market-account > header {
+  margin-inline:-1rem; padding:1.4rem; background:var(--market-night); color:white;
+  border-radius:24px 24px 0 0; position:relative;
+}
+.market-picker img { margin-inline:auto; }
+.market-picker h1,.market-account h2 { font-size:1.22rem; font-weight:700; }
+.market-account h2 { padding-inline-end:44px; }
+:is(.market-picker,.market-account) header bdi { color:#c0eeea; display:block; font-size:.93rem; margin-top:.4rem; }
+.market-account header button {
+  position:absolute; inset-inline-end:10px; top:10px; display:grid; place-items:center;
+  width:44px; height:44px; background:#ffffff1c; border-radius:50%;
+}
+.market-stores { margin-block:.7rem; }
+.market-stores button,.market-account > :is(a,button),.market-finder a {
+  display:flex; align-items:center; text-align:start; gap:.7rem; width:100%; min-height:48px;
+  padding:.75rem .5rem; border-radius:12px; font-weight:650;
+}
+.market-stores button span { flex:1; min-width:0; }
+.market-stores small { display:block; font-weight:500; color:var(--ds-muted); }
+.market-stores svg,.market-account svg,.market-finder svg { flex:none; }
+.market-stores button[aria-current=true],.market-stores button:hover,
+.market-account > :is(a,button):hover,.market-finder a:hover { background:var(--market-tint); color:var(--control-primary); }
+.market-account > p { padding:.9rem .5rem; color:var(--ds-muted); font-size:.87rem; line-height:1.8; border-top:1px solid var(--market-rule); }
+.market-account .market-exit { color:var(--berry); justify-content:center; border:1px solid var(--market-rule); }
+@media (max-width:540px) {
+  .market-account { margin-bottom:max(.75rem,env(safe-area-inset-bottom)); }
+}
+@media screen {
+  .workspace-shell .workspace-header::after { display:none; }
+  .workspace-shell .workspace-header-row { gap:12px; min-height:66px; }
+  .workspace-header-row .workspace-context { flex:1; }
+  .workspace-header-row .market-context {
+    display:grid; grid-template-columns:minmax(0,1fr) 18px; align-items:center; column-gap:.5rem;
+    min-width:0; min-height:46px; text-align:start; color:var(--ds-ink);
+  }
+  .market-context > span:first-child { font-size:1rem; font-weight:800; }
+  .market-context svg { grid-column:2; grid-row:1 / 3; }
+  .market-context small { color:var(--control-primary); font-size:.78rem; }
+  .market-context-detail { font-size:.82rem; color:var(--ds-muted); padding-inline:1rem; }
+  :root .workspace-shell .workspace-header-actions > .ui-button:not(.workspace-mode-return) {
+    border-radius:14px; border:1px solid var(--market-rule); box-shadow:none;
+  }
+  :root .workspace-shell .workspace-header-actions > [aria-label="تسجيل الخروج"] { color:var(--berry); }
+  .workspace-header .workspace-layout-switch .workspace-layout-option { min-height:44px; min-width:44px; }
+  .market-finder { margin-bottom:1rem; }
+  .market-finder label {
+    padding-inline:.75rem; display:flex; gap:.6rem; align-items:center; border-radius:14px;
+    color:var(--ds-muted); background:var(--ds-surface-soft); border:1px solid var(--ds-line);
+  }
+  .market-finder input { min-height:46px; width:100%; min-width:0; color:var(--ds-ink); font-size:1rem; background:transparent; }
+  .market-finder input::placeholder { color:var(--ds-muted); }
+  .market-finder label:focus-within { outline:2px solid var(--control-focus); }
+  .market-finder p { font-size:.88rem; margin-block:.75rem; }
+  .market-finder[data-searching=true] + :is(nav,.market-section-links) { display:none; }
+  :root .workspace-shell .mobile-menu-sheet { background:var(--ds-surface); overscroll-behavior:contain; }
+  :root .workspace-shell .mobile-menu-sheet section a:not([aria-current=page]) {
+    border:0; border-bottom:1px solid var(--market-rule); border-radius:0; background:transparent; color:var(--ds-ink); box-shadow:none; padding-inline:4px;
+  }
+  :root .workspace-shell .mobile-bottom-nav { border-top:1px solid var(--market-rule); box-shadow:0 -5px 20px #0a24440a; }
+  :root .workspace-shell .mobile-bottom-nav a[aria-current=page] {
+    background:var(--market-tint); color:var(--control-primary); border-radius:16px; box-shadow:none;
+  }
+  :root .workspace-shell .workspace-sidebar { border-color:var(--market-rule); }
+  :root .workspace-sidebar .workspace-nav-link[aria-current=page] { background:var(--control-primary); color:var(--control-ink); box-shadow:none; }
+}
+@container toolbar (max-width:1050px) { .workspace-header .market-context-detail { display:none; } }
+@container toolbar (max-width:700px) {
+  .workspace-shell .workspace-header .workspace-header-row { gap:4px; }
+  .workspace-header .workspace-context { min-width:0; }
+  .workspace-context .market-context { flex:1; }
+  .workspace-shell .workspace-header .workspace-layout-switch { padding:0; }
+}
+@container toolbar (max-width:520px) {
+  .workspace-shell .workspace-header .workspace-header-row:not(:has(.workspace-store-select)) > div:first-child { flex-basis:100%; }
+}
+@container toolbar (max-width:340px) {
+  .workspace-shell .workspace-header .workspace-header-row { display:flex; flex-wrap:wrap; padding-inline:4px; }
+  .workspace-shell .workspace-header .workspace-header-row > div:first-child { flex-basis:100%; }
+  .workspace-shell .workspace-header .workspace-header-row .workspace-header-actions { display:flex; flex:1 1 100%; flex-wrap:wrap; gap:0; justify-content:space-between; }
+  .workspace-shell .workspace-header .workspace-header-actions > .ui-button:not(.workspace-mode-return) { width:44px; border:none; }
+  .workspace-shell .workspace-header .workspace-header-actions .workspace-store-select { order:-1; flex-basis:100%; }
+  .workspace-shell .workspace-header .workspace-layout-switch { gap:0; }
+}

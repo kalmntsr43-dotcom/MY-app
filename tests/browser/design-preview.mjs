@@ -26,7 +26,7 @@ async function shot(name,width=390,height=844,dark=false) {
   await page.waitForTimeout(200)
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)
   console.log('VIEW',name,width,height,overflow)
-  const bytes=await page.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:77,animations:'disabled'})
+  const bytes=await page.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:69,animations:'disabled'})
   // Inline thumbnails keep review possible on clients without ZIP support.
   for(const part of bytes.toString('base64').match(/.{1,6000}/g)) console.log('THUMB/'+name+'/'+part)
 }
@@ -45,6 +45,15 @@ try {
     await route(path)
     await shot(name)
   }
+  await route('/test-picker')
+  await shot('picker')
+  await route('/test-bar')
+  await shot('bar',280,700)
+  await page.locator('.market-context').click()
+  await shot('account')
+  await page.keyboard.press('Escape')
+  await route('/test-restaurant')
+  await shot('restaurant')
   await page.goto(origin+'/tests/browser/pharmacy.html?layout=phone')
   await page.locator('.ph-hero').waitFor()
   await shot('pharmacy')

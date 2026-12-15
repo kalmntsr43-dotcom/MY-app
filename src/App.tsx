@@ -78,6 +78,7 @@ export default function App() {
   const [authenticated, setAuthenticated] = useState(false);
   const [sessionUserId, setSessionUserId] = useState<string | null>(null);
   const [anonymousUser,setAnonymousUser]=useState(false);
+  const [sessionEmail, setSessionEmail] = useState("");
   const currentUserId = useRef<string | null>(null);
   const accessGeneration=useRef(0);
   const warmGrant=useRef<WarmOfflineGrant|null>(null);
@@ -166,6 +167,7 @@ export default function App() {
             currentUserId.current = session?.user.id ?? null;
             setSessionUserId(currentUserId.current);
             setAnonymousUser(session?.user.is_anonymous===true);
+            setSessionEmail(session?.user.email ?? "");
             setAuthenticated(Boolean(session));
             setAuthLoading(false);
             setAuthError("");
@@ -181,6 +183,7 @@ export default function App() {
           currentUserId.current = data.session?.user.id ?? null;
           setSessionUserId(currentUserId.current);
           setAnonymousUser(data.session?.user.is_anonymous===true);
+          setSessionEmail(data.session?.user.email ?? "");
           setAuthenticated(Boolean(data.session));
           setAuthLoading(false);
         }).catch((error: unknown) => {
@@ -601,7 +604,7 @@ export default function App() {
         {showActivation && activationError && <p role="alert" className="mx-auto mt-2 max-w-xl rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{activationError}</p>}
       </div>
       </div>
-      <Suspense fallback={<LoadingScreen />}><ShopWorkspace key={sessionUserId} accountAccess={access} onOpenActivation={()=>{setShowActivation(true);setActivationError("");document.getElementById("account-activation-panel")?.scrollIntoView({block:"start"})}} /></Suspense>
+      <Suspense fallback={<LoadingScreen />}><ShopWorkspace key={sessionUserId} accountEmail={sessionEmail} anonymous={anonymousUser} accountAccess={access} onOpenActivation={()=>{setShowActivation(true);setActivationError("");document.getElementById("account-activation-panel")?.scrollIntoView({block:"start"})}} /></Suspense>
     </>
   );
 }
