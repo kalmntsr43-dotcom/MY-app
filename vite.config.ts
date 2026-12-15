@@ -64,6 +64,15 @@ function invoiceOcrModels(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Keep the development renderer and all React consumers on one runtime.
+  // Pre-bundle the core entry points together before serving the first page;
+  // late optimizer discovery can otherwise split the hook dispatcher.
+  resolve: {
+    dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom'],
+  },
+  optimizeDeps: {
+    include: ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client', 'react-router', 'react-router-dom'],
+  },
   // Keep stable dependencies cacheable when an application chunk changes.
   // Scanner, document readers and OCR remain behind their dynamic imports.
   build: {
