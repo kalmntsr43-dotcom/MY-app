@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./market.css";
 /* Preserved compatibility sources are not part of the live route graph. */
 @source not "./DaftarAlMahallMobile.tsx";
 @source not "./App.css";
@@ -82,7 +83,7 @@ html {
 
 body {
   margin: 0;
-  min-width: 320px;
+  min-width: min(100%, 320px);
   min-height: 100vh;
   overscroll-behavior-y: none;
   background: var(--canvas);

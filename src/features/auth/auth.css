@@ -127,3 +127,10 @@
   :root:not([data-motion="off"]) .auth-page button:active { transform: scale(.988); }
 }
 @keyframes market-drift { to { transform: translateY(-5px); } }
+@media (max-width: 315px) {
+  .auth-heading .auth-title { font-size: 1.12rem; }
+  .auth-page .auth-switch { padding-inline: .6rem; }
+  .auth-story-panel { padding-inline: 4vw 0; }
+  .auth-brand-art { width: 42%; }
+  .auth-brand strong { font-size: .95rem; }
+}

@@ -69,9 +69,9 @@ export function TrialIdentityPanel({userId,isAnonymous}:{userId:string;isAnonymo
  })}
  if(done)return <p dir="rtl" role="status" className="border-b bg-emerald-50 px-4 py-3 text-center text-sm text-emerald-900">{message}</p>
  if(!applicable)return null
- return <section dir="rtl" className="border-b border-notice-200 bg-notice-50 p-3 text-sm text-slate-900" aria-label="تثبيت حساب التجربة">
+ return <section dir="rtl" id="trial-identity" className="border-b border-notice-200 bg-notice-50 p-3 text-sm text-slate-900" aria-label="تثبيت حساب التجربة">
   <div className="mx-auto max-w-lg">
-   <button type="button" className="font-bold underline" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>تثبيت حساب التجربة وربط البريد</button>
+   <button type="button" className="font-bold underline min-h-11" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>تثبيت حساب التجربة وربط البريد</button>
    <p className="mt-1">احتفظ بنفس المحل ومدة التجربة أو الاشتراك. لا تنشئ حسابًا آخر ولا تسجل الخروج قبل تأكيد بريدك.</p>
    {open&&<div className="mt-3 space-y-3">
     {step==='email'&&<form onSubmit={submitEmail} className="space-y-2"><label className="block font-semibold">البريد الإلكتروني لربط الحساب<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" dir="ltr" className="mt-1 w-full rounded-xl border bg-white p-2" /></label><button type="submit" disabled={busy} className="ui-button ui-button-primary">إرسال تأكيد البريد</button></form>}

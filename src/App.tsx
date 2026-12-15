@@ -37,13 +37,11 @@ function getErrorMessage(error: unknown): string {
 
 function LoadingScreen() {
   return (
-    <div dir="rtl" className="flex min-h-screen items-center justify-center bg-ds-canvas p-6 text-center">
-      <div className="w-full max-w-sm rounded-3xl bg-[#092d2b] p-8 text-white shadow-[0_18px_48px_rgba(15,34,56,0.08)]" role="status">
-        <div className="mx-auto mb-4 grid h-24 w-24 place-items-center overflow-hidden rounded-3xl [&>img]:h-full [&>img]:w-full"><StoreMark /></div>
-        <p className="text-xl font-bold">دفتر المحل الذكي</p>
-        <p className="mt-2 text-sm text-[#64dcc1]">نبض تجارتك، كل يوم</p>
-        <p className="mt-5 text-sm text-[#e4fff6]">جاري تجهيز حسابك...</p>
-      </div>
+    <div dir="rtl" className="market-loading" role="status">
+      <StoreMark />
+      <p>دفتر المحل الذكي</p>
+      <span>جارٍ تجهيز حسابك…</span>
+      <progress aria-label="تجهيز الحساب" />
     </div>
   );
 }
@@ -435,8 +433,9 @@ export default function App() {
 
   if (authLoading) return <LoadingScreen />;
   if (recovering && authenticated) return (
-    <main dir="rtl" className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
+    <main dir="rtl" className="market-gate">
       <form onSubmit={event => { event.preventDefault(); void completeRecovery(); }} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow">
+        <StoreMark />
         <h1 className="text-xl font-bold">تعيين كلمة مرور جديدة</h1>
         <p className="text-sm text-slate-600">بعد حفظ كلمة المرور، سجّل الدخول مجدداً باستخدام كلمة المرور الجديدة.</p>
         {recoverySaved ? <p role="status" className="text-sm">تم حفظ كلمة المرور. سجّل الخروج ثم ادخل بكلمة المرور الجديدة.</p> : <>
@@ -452,7 +451,7 @@ export default function App() {
 
   if (authError) {
     return (
-      <div dir="rtl" className="flex min-h-screen items-center justify-center bg-ds-canvas p-6 text-center">
+      <div dir="rtl" className="market-gate text-center">
         <div className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_18px_48px_rgba(15,34,56,0.08)]">
           <h2 className="text-lg font-bold text-red-700">تعذر التحقق من الحساب</h2>
           <p className="text-sm text-gray-700">{authError}</p>
@@ -482,7 +481,7 @@ export default function App() {
 
   if (errorMessage !== null) {
     return (
-      <div dir="rtl" className="flex min-h-screen items-center justify-center bg-ds-canvas p-6 text-center">
+      <div dir="rtl" className="market-gate text-center">
         <div className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_18px_48px_rgba(15,34,56,0.08)]">
           <h2 className="text-lg font-bold text-red-700">تعذر التحقق من صلاحية الحساب</h2>
           <p className="text-sm text-gray-700">{errorMessage}</p>
@@ -496,7 +495,7 @@ export default function App() {
 
   if (access === null) {
     return (
-      <div dir="rtl" className="flex min-h-screen items-center justify-center bg-ds-canvas p-6 text-center">
+      <div dir="rtl" className="market-gate text-center">
         <div className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_18px_48px_rgba(15,34,56,0.08)]">
           <h2 className="text-lg font-bold text-red-700">تعذر قراءة اشتراك الحساب</h2>
           <p className="text-sm text-gray-700">لم تصل حالة التجربة أو الاشتراك من قاعدة البيانات. لا يمكن فتح المحل قبل التحقق منها.</p>
@@ -522,7 +521,7 @@ export default function App() {
         : "لا يمكن فتح التطبيق حالياً. تواصل مع إدارة التطبيق.";
 
     return (
-      <div dir="rtl" className="flex min-h-screen items-center justify-center bg-ds-canvas p-6 text-center">
+      <div dir="rtl" className="market-gate text-center">
         <div className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_18px_48px_rgba(15,34,56,0.08)]">
           <h2 className="text-lg font-bold text-gray-900">{title}</h2>
           <p className="text-sm leading-relaxed text-gray-600">{message}</p>
@@ -562,6 +561,7 @@ export default function App() {
   return (
     <>
       {sessionUserId&&<TrialIdentityPanel key={sessionUserId} userId={sessionUserId} isAnonymous={anonymousUser} />}
+      <div dir="rtl" className="market-plan">
       {access.accessMode === "trial" && (
         <div dir="rtl" className="border-b border-emerald-200/80 bg-emerald-50/90 px-4 py-2.5 text-center text-sm font-bold text-emerald-900">
           تجربتك المجانية فعّالة · متبقي {access.remainingDays} يوماً
@@ -578,7 +578,7 @@ export default function App() {
         </div>
       )}
       <div id="account-activation-panel" dir="rtl" className="border-b border-[var(--ds-line)] bg-ds-surface px-4 py-3 text-center text-ds-ink shadow-[0_2px_8px_rgba(15,34,56,0.025)]">
-        <button type="button" onClick={() => { setShowActivation((value) => !value); setActivationError(""); }} className="text-sm font-bold text-ds-ink underline underline-offset-4">
+        <button type="button" aria-expanded={showActivation} onClick={() => { setShowActivation((value) => !value); setActivationError(""); }} className="text-sm font-bold text-ds-ink underline underline-offset-4">
           {showActivation ? "إخفاء حقل كود التفعيل" : "لدي كود تفعيل أو أريد تمديد الاشتراك"}
         </button>
         {showActivation && <p className="mt-2 text-sm">اشتراك شهري (30 يومًا) أو سنوي (365 يومًا). مدة الاشتراك يحددها الكود الصادر من الإدارة؛ لا يوجد خصم تلقائي.</p>}
@@ -599,6 +599,7 @@ export default function App() {
           </form>
         )}
         {showActivation && activationError && <p role="alert" className="mx-auto mt-2 max-w-xl rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{activationError}</p>}
+      </div>
       </div>
       <Suspense fallback={<LoadingScreen />}><ShopWorkspace key={sessionUserId} accountAccess={access} onOpenActivation={()=>{setShowActivation(true);setActivationError("");document.getElementById("account-activation-panel")?.scrollIntoView({block:"start"})}} /></Suspense>
     </>

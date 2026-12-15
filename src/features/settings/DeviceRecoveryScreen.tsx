@@ -24,7 +24,8 @@ export default function DeviceRecoveryScreen(){
   catch(caught){setError(caught instanceof Error?caught.message:'تعذرت الاستعادة.')}
   finally{setBusy(false)}
  }
- return <main dir="rtl" className="mx-auto max-w-xl space-y-4 p-6">
+ return <main dir="rtl" className="market-device mx-auto max-w-xl space-y-4 p-6">
+  <img src="/market-at-dawn.svg" alt="" width="140" height="106" />
   <h1 className="text-2xl font-bold">استعادة بيانات الجهاز نفسه</h1>
   <p className="text-sm leading-7">يمكنك استعادة نسخة الجهاز نفسه قبل بدء تنزيل المحلات من السحابة. لا تقبل هذه الصفحة ملف نقل جهاز آخر أو نسخة غير مطابقة لهوية هذا المتصفح. يلزم التحقق من حساب المالك؛ ولا تُحذف السجلات الأحدث أو المختلفة.</p>
   <a className="ui-button ui-button-secondary" href="/">العودة وفتح المحل من السحابة</a>

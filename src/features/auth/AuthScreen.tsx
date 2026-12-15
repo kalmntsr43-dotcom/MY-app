@@ -220,7 +220,7 @@ export function AuthScreen() {
                   <CalendarCheck size={19} aria-hidden="true" />
                   <h2 className="auth-trial-title">تجربة مجانية لمدة 30 يوماً</h2>
                 </div>
-                <p className="auth-trial-copy">ابدأ دون بريد أو كلمة مرور. ثبّت حسابك ببريد مؤكّد قبل الخروج لتتمكّن من العودة.</p>
+                <p className="auth-trial-copy">ابدأ دون بريد أو كلمة مرور. ثبّت حسابك بالبريد المؤكد قبل تسجيل الخروج لتتمكّن من العودة.</p>
                 <button type="button" onClick={() => void startFreeTrial()} disabled={guestBusy || busy || googleBusy} aria-busy={guestBusy} className="auth-trial-button">
                   {guestBusy ? 'جارٍ فتح التجربة...' : 'دخول مجاني مباشر'} {!guestBusy && <ArrowLeft size={15} />}
                 </button>

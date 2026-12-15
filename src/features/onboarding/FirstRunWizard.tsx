@@ -137,8 +137,9 @@ export function FirstRunWizard({ onComplete }: Props) {
     <main dir="rtl" className="page-onboarding smart-activity">
       <div className="smart-shell">
         <header className="smart-brand">
-          <img src="/connected-pulse.svg" alt="" aria-hidden="true" width="64" height="64" />
-          <div><p>دفتر المحل الذكي</p><span>نبض تجارتك، كل يوم</span></div>
+          <img src="/connected-pulse.svg" alt="" width="52" height="52" />
+          <div><p>دفتر المحل الذكي</p><span>تجهيز المحل · الخطوة {step} من 3</span></div>
+          <img className="smart-shop-art" src="/market-at-dawn.svg" alt="" width="110" height="83" />
         </header>
         <div className="smart-content">
           <nav className="smart-progress" aria-label="مراحل تجهيز المحل">
@@ -146,7 +147,7 @@ export function FirstRunWizard({ onComplete }: Props) {
               <span key={label} aria-current={step === index + 1 ? 'step' : undefined} data-complete={step >= index + 1}>{label}</span>
             )}
           </nav>
-          <h1>{activityChosen && activity === 'restaurant' ? 'لنجهّز مطعمك في خطوات بسيطة' : 'لنجهّز محلك في خطوات بسيطة'}</h1>
+          <h1 className="sr-only">{activityChosen && activity === 'restaurant' ? 'لنجهّز مطعمك في خطوات بسيطة' : 'لنجهّز محلك في خطوات بسيطة'}</h1>
           <p className="smart-status" role="status"><span className={isOnline ? 'smart-online' : 'smart-offline'} />{isOnline ? 'سيُحفظ محلياً ثم ينتظر الربط' : 'غير متصل — الحفظ محلي فقط'}</p>
           <h2 tabIndex={-1} ref={stepHeading} className="smart-step-title">{step === 1 ? 'ما نوع نشاطك التجاري؟' : step === 2 ? 'بيانات محلك' : 'راجع معلوماتك قبل الحفظ'}</h2>
           {step === 1 && <>
@@ -172,9 +173,11 @@ export function FirstRunWizard({ onComplete }: Props) {
               })}
               {!filteredChoices.length && <p className="smart-empty">لم نجد نشاطاً مطابقاً. جرّب كلمة أخرى أو امسح البحث.</p>}
             </fieldset>
-            <p className="smart-muted">{activityChosen ? 'النشاط المختار: '+currentChoice.label : 'لم تختر النشاط بعد.'}</p>
+            <div className="smart-next" data-picked={activityChosen}>
+            <p className="smart-muted" aria-live="polite">{activityChosen ? 'النشاط المختار: '+currentChoice.label : 'لم تختر النشاط بعد.'}</p>
             {activityChosen && <p className="smart-note">{currentChoice.detail}</p>}
             <button type="button" className="smart-primary" disabled={!activityChosen} onClick={()=>moveTo(2)}>متابعة إلى بيانات المحل <ArrowLeft size={18} /></button>
+            </div>
           </>}
           {step === 2 && <>
             <div className="smart-picked"><strong>{currentChoice.label}</strong><button type="button" className="smart-link" onClick={()=>moveTo(1)}>تغيير النشاط</button></div>

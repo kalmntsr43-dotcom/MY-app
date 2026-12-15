@@ -1,0 +1,32 @@
+/* A midnight storefront, one paper surface and ruled lists. Respect the active palette. */
+:root {
+  --market-night: radial-gradient(ellipse at 8% 90%,#106167,transparent 64%),linear-gradient(114deg,#132e4c,#0b2037);
+  --market-rule: color-mix(in srgb,var(--ds-line) 55%,var(--ds-surface));
+  --market-tint: color-mix(in srgb,var(--control-soft) 48%,var(--ds-surface));
+}
+.market-loading,.market-gate { min-height:100svh; display:grid; place-content:center; place-items:center; gap:.65rem; padding:1rem; }
+.market-loading { background:var(--market-night); color:#c7f6f1; }
+.market-loading img { width:72px; border-radius:22px; }
+.market-loading p { font:700 1.4rem/1.5 Alexandria,sans-serif; color:white; }
+.market-loading progress { accent-color:#71e0cc; width:8rem; height:5px; }
+.market-gate { background:var(--market-night); grid-template-columns:minmax(0,28rem); }
+:root .market-gate > :is(form,div),:root .market-device {
+  color:var(--ds-ink); background:var(--ds-surface); border-radius:24px;
+  padding:clamp(1rem,5vw,2rem); overflow-wrap:anywhere;
+}
+.market-gate img { border-radius:12px; }
+.market-device > img { margin-inline:auto; }
+:root .market-gate :is(label,input) { color:var(--ds-ink); }
+:root .market-gate :is(p.text-gray-700,p.text-slate-600) { color:var(--ds-muted); }
+:root .market-gate :is(.text-red-700,[role=alert]) { color:var(--berry); }
+:root .market-plan {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:center; column-gap:.6rem;
+  border-bottom:1px solid var(--market-rule); background:var(--ds-surface);
+}
+:root .market-plan > div { min-width:0; border:none; background:none; color:var(--ds-muted); padding:.3rem .65rem; box-shadow:none; font-size:.8rem; }
+:root .market-plan > [role=status] { color:var(--berry); }
+.market-plan #account-activation-panel:has(form) { flex-basis:100%; padding-bottom:1rem; }
+.market-plan #account-activation-panel > button { min-height:44px; color:var(--control-primary); text-decoration:underline; text-underline-offset:4px; }
+:root #trial-identity { background:var(--market-tint); color:var(--ds-ink); text-align:center; padding:.5rem 1rem; }
+#trial-identity form { text-align:start; }
+#trial-identity > div > p { font-size:.8rem; margin:0; }
