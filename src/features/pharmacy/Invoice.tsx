@@ -168,7 +168,7 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
           <h2>
             <Search size={19} /> {buy ? 'أضف سطر توريد' : 'اختر الصنف'}
           </h2>
-          {cart.length > 0 && <SectionJump target="market-ph-bill">مراجعة الفاتورة · {cart.length}</SectionJump>
+          {cart.length > 0 && <SectionJump target="market-ph-bill">مراجعة الفاتورة · {cart.length}</SectionJump>}
           {buy && w.store.role !== 'cashier' && <InvoiceImport key={w.store.id} products={w.products} suppliers={w.suppliers} pharmacy today={w.today} disabled={w.busy||!w.ready||Boolean(w.pending)||cart.length>0||Boolean(imported)} onApply={applyImportedDraft} renderDefinition={(row,onSaved,onCancel)=><div className="mt-3"><p>تحقق من تعريف الدواء ووحداته وضابط الصرف. لا يضاف رصيد حتى اعتماد التوريد.</p><Editor w={w} initial={{name:row.name,barcode:row.barcode}} onSaved={onSaved}/><button type="button" disabled={w.busy} className="ph-btn" onClick={onCancel}>رجوع</button></div>}/>}
           <input id="market-ph-search"
             className="ui-field"

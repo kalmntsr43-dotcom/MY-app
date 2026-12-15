@@ -432,18 +432,19 @@
   & .daily-sale .daily-gateway-arrow { order:-1; flex:none; color:#09223e; background:#89f0d4; width:30px; height:30px; }
   & .daily-core .integrated-operations {
     background:var(--ds-surface); border-radius:20px; border:1px solid var(--market-rule);
-    padding:4px; gap:0; overflow:visible;
+    padding:4px; gap:5px; overflow:visible;
   }
   & .integrated-operations li .daily-gateway-card {
     grid-template-columns:auto minmax(0,1fr); align-content:center; align-items:center; gap:9px;
-    padding:12px 9px; min-height:80px; border:0; background:none; border-radius:12px; box-shadow:none;
+    padding:12px 8px; min-height:84px; border:0; border-top:3px solid color-mix(in srgb,var(--operation-accent) 45%,var(--ds-surface));
+    background:none; border-radius:14px; box-shadow:none;
   }
   & .integrated-operations li .daily-gateway-icon {
     grid-column:1; grid-row:1; border-radius:14px; width:38px; height:42px;
     background:color-mix(in srgb,var(--operation-accent) 12%,var(--ds-surface)); color:var(--operation-accent);
   }
   & .integrated-operations li .daily-gateway-copy { grid-column:2; grid-row:1; gap:2px; }
-  & .integrated-operations li .daily-gateway-description { font-size:.8rem; }
+  & .integrated-operations li .daily-gateway-description { font-size:max(14px,.875rem); }
   & .integrated-operations li .daily-gateway-arrow { display:none; }
   & .integrated-operations li .daily-gateway-card:is(:hover,:focus-visible),
   & .home-management-primary a:hover { background:var(--market-tint); }
@@ -466,5 +467,6 @@
   }
   .dashboard-page[data-home-layout="simple"][data-home-design="integrated"] .daily-gateway { grid-column:1; grid-row:1 / span 5; }
   .dashboard-page[data-home-layout="simple"][data-home-design="integrated"] .home-layout > :not(.daily-gateway) { grid-column:2; }
+  .dashboard-page[data-home-layout="simple"][data-home-design="integrated"] .home-layout .home-day { margin-block-start:calc(44px + 1rem); }
   .dashboard-page[data-home-layout="simple"][data-home-design="integrated"] .integrated-operations { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
