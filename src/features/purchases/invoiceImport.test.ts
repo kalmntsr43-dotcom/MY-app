@@ -37,3 +37,17 @@ it('keeps supplier invoice keys stable across retries and separated by shop and 
   expect(await importedPurchaseKey('other','supplier','inv-001')).not.toBe(a)
   expect(await importedPurchaseKey('s','other','inv-001')).not.toBe(a)
 })
+
+describe('supplier header variants',()=>{
+  it('recognizes reordered Arabic headers and preserves exact identifiers',()=>{
+    const rows=parseInvoiceTable([['القِيمة الإجمالية:','عدد','وحدة القياس','البيان','سعر الحبة','الرمز الشريطي'],['٢٠٠','٢','حبة','أرز','١٠٠','000123']])
+    expect(rows[0]).toMatchObject({name:'أرز',barcode:'000123',quantity:'٢',cost:'١٠٠',total:'٢٠٠'})
+  })
+  it('recognizes English supplier synonyms',()=>{
+    expect(parseInvoiceTable([['UOM','Item description','QTTY','Rate','Line amount'],['piece','Tea','3','25','75']])[0]).toMatchObject({name:'Tea',unit:'piece',quantity:'3',cost:'25',total:'75'})
+  })
+  it('does not guess missing financial columns or accept ambiguous duplicate mappings',()=>{
+    expect(()=>parseInvoiceTable([['البيان','عدد','سعر الحبة','القيمة الإجمالية'],['أرز','2','100','200']])).toThrow()
+    expect(()=>parseInvoiceTable([['Item','Qty','Unit','Rate','Price','Amount'],['Tea','3','piece','25','25','75']])).toThrow()
+  })
+})
