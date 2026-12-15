@@ -55,6 +55,7 @@ export function FeatureTitle({ icon, kind, eyebrow, title, children }: {
       <p className="ui-page-heading__eyebrow">{eyebrow}</p>
       <h1>{title}</h1>
     </div>
-    <p className="ui-feature-description">{children}</p>
+    {kind === 'collect' || kind === 'return' ? <p className="ui-feature-description">{children}</p> :
+      <details className="market-tip"><summary>دليل {title}</summary><p>{children}</p></details>}
   </div>
 }

@@ -141,12 +141,14 @@ function ScopedEmployeesScreen({ store }: { store: Store }) {
   if (!canManage) return <div className="mx-auto max-w-4xl p-4 sm:p-6"><section className="rounded-2xl border border-notice-200 bg-notice-50 p-5 text-notice-950"><h1 className="text-xl font-black">بيانات الموظفين للمالك فقط</h1><p className="mt-2 text-sm leading-7">الدور المحلي لهذا المحل ليس تفويضاً خادمياً. لا تعرض هذه الشاشة بيانات الأجور إلا عند اختيار دور المالك، لكن هذا القيد على الواجهة وحدها ولا يُعد حماية أمنية على الخادم.</p></section></div>
 
   return <main dir="rtl" className="employees-premium-page mx-auto w-full max-w-6xl space-y-4 px-3 py-5 sm:px-5 md:px-8">
-    <header className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-ds-brand-deep p-5 text-white shadow-sm sm:p-6">
+    <header data-market="employees" className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-ds-brand-deep p-5 text-white shadow-sm sm:p-6">
       <div className="flex min-w-0 flex-1 items-start gap-3"><DepthIcon icon={Users} kind="menu" size="feature" /><div className="min-w-0"><p className="text-xs font-bold text-teal-200">إدارة العاملين والأجور</p>
       <h1 className="mt-1 text-2xl font-black">الموظفون</h1>
-      <p className="mt-2 text-sm leading-7 text-slate-200">اعرف كم للعامل، وكم استلم، وكم باقي له. سجل أيام العمل والراتب والسلف من هنا.</p></div></div>
+      <p className="mt-1 text-sm">الدوام والأجور والسلف والمتبقي لكل موظف.</p></div></div>
+      <div className="market-team-actions">
       <button type="button" disabled={busy} onClick={() => { const editor = document.getElementById('employee-create-panel'); if (!(editor instanceof HTMLDetailsElement)) return; editor.open = true; editor.querySelector('summary')?.focus({ preventScroll: true }); editor.scrollIntoView({ block: 'start', behavior: 'instant' }) }} className="min-h-11 rounded-xl border border-white/30 px-4 text-sm font-bold text-white disabled:opacity-50">موظف جديد</button>
       <button type="button" disabled={busy} onClick={()=>void refresh(selectedId).catch((caught)=>setError(caught instanceof Error?caught.message:'تعذر تحديث البيانات.'))} className="min-h-11 rounded-xl border border-white/30 px-4 text-sm font-bold text-white disabled:opacity-50">تحديث البيانات</button>
+      </div>
     </header>
     <div className="employee-notice rounded-xl border border-notice-300 bg-notice-50 p-3 text-sm leading-6 text-notice-950">
       {cloudEnabled ? <><strong>اتصال سحابي مباشر:</strong> تُحمّل بيانات الموظفين من الخادم، وتُنفذ العمليات الحساسة عبر إجراءات خادمية بصلاحيات المالك أو المدير. لا تُرسل بيانات الرواتب إلى مزامنة الكاشير العامة. يلزم اتصال بالإنترنت للحفظ والتحديث.</> : <><strong>وضع محلي:</strong> بيانات الموظفين محفوظة على هذا الجهاز فقط حتى يكتمل ربط المحل السحابي. لا تعتمد عليها بين الأجهزة حالياً.</>}

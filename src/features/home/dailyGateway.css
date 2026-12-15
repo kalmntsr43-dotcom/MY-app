@@ -403,3 +403,68 @@
 /* Readable captions on every approved key, including the reconciliation link. */
 .dashboard-page[data-home-layout="simple"][data-home-design="integrated"] .integrated-operations .daily-gateway-description,
 .dashboard-page[data-home-layout="simple"][data-home-design="integrated"] .home-period-link .daily-gateway-description { font-size:.875rem; }
+
+/* The till is one continuous entry, followed by a compact list of operations. */
+.dashboard-page[data-home-layout="simple"][data-home-design="integrated"] {
+  & .home-welcome {
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.45rem;
+    padding-block:.2rem .65rem; border-bottom:1px solid var(--ds-line); margin-bottom:.5rem;
+  }
+  & .home-welcome h1 { font-size:clamp(1.24rem,5cqi,1.75rem); line-height:1.55; overflow-wrap:anywhere; }
+  & .home-welcome p { color:var(--control-primary); font-size:.78rem; font-weight:700; }
+  & .home-welcome > span { font-size:.8rem; }
+  & .home-section-head { align-items:center; margin-bottom:.55rem; }
+  & .home-section-head h2 { font-size:1.05rem; }
+  & .daily-sale .daily-gateway-card {
+    position:relative; overflow:hidden; display:flex; justify-content:flex-start; gap:12px;
+    padding:16px clamp(12px,4cqi,28px); padding-inline-end:38%;
+    border:0; min-height:clamp(116px,27cqi,152px); color:#fff;
+    background:var(--market-night); border-radius:22px; box-shadow:0 10px 22px -16px #051f43aa;
+  }
+  & .daily-sale .market-sale-art {
+    position:absolute; inset-inline-end:1%; top:50%; transform:translateY(-50%);
+    width:36%; height:auto; max-height:95%; object-fit:contain;
+  }
+  & .daily-sale .daily-gateway-icon { display:none; }
+  & .daily-sale .daily-gateway-copy { min-width:0; flex:1; text-align:start; }
+  & .daily-sale .daily-gateway-copy strong { color:white; font:700 1.32rem/1.65 Alexandria,sans-serif; }
+  & .daily-sale .daily-gateway-description { color:#caf0ef; line-height:1.6; }
+  & .daily-sale .daily-gateway-arrow { order:-1; flex:none; color:#09223e; background:#89f0d4; width:30px; height:30px; }
+  & .daily-core .integrated-operations {
+    background:var(--ds-surface); border-radius:20px; border:1px solid var(--market-rule);
+    padding:4px; gap:0; overflow:visible;
+  }
+  & .integrated-operations li .daily-gateway-card {
+    grid-template-columns:auto minmax(0,1fr); align-content:center; align-items:center; gap:9px;
+    padding:12px 9px; min-height:80px; border:0; background:none; border-radius:12px; box-shadow:none;
+  }
+  & .integrated-operations li .daily-gateway-icon {
+    grid-column:1; grid-row:1; border-radius:14px; width:38px; height:42px;
+    background:color-mix(in srgb,var(--operation-accent) 12%,var(--ds-surface)); color:var(--operation-accent);
+  }
+  & .integrated-operations li .daily-gateway-copy { grid-column:2; grid-row:1; gap:2px; }
+  & .integrated-operations li .daily-gateway-description { font-size:.8rem; }
+  & .integrated-operations li .daily-gateway-arrow { display:none; }
+  & .integrated-operations li .daily-gateway-card:is(:hover,:focus-visible),
+  & .home-management-primary a:hover { background:var(--market-tint); }
+  & .home-hint-toggle { min-height:44px; }
+  & .home-management-primary { border:0; background:none; gap:6px; padding:0; }
+  & .home-management-primary a { background:var(--ds-surface); border-radius:14px; padding:10px 4px; }
+  & .home-day { background:var(--market-night); border-radius:22px; }
+  & .home-day .market-back-to-work { color:#acffe5; text-decoration:underline; text-underline-offset:4px; }
+}
+@container directory (max-width:335px) {
+  .dashboard-page[data-home-layout="simple"][data-home-design="integrated"] .integrated-operations li .daily-gateway-card {
+    grid-template-columns:minmax(0,1fr); justify-items:start; padding:10px; gap:6px;
+  }
+  .dashboard-page[data-home-layout="simple"][data-home-design="integrated"] .integrated-operations li .daily-gateway-copy { grid-column:1; grid-row:2; }
+  .dashboard-page[data-home-layout="simple"][data-home-design="integrated"] .daily-sale .daily-gateway-arrow { display:none; }
+}
+@container home (min-width:800px) {
+  .dashboard-page[data-home-layout="simple"][data-home-design="integrated"] .home-layout {
+    grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); align-items:start; gap:20px;
+  }
+  .dashboard-page[data-home-layout="simple"][data-home-design="integrated"] .daily-gateway { grid-column:1; grid-row:1 / span 5; }
+  .dashboard-page[data-home-layout="simple"][data-home-design="integrated"] .home-layout > :not(.daily-gateway) { grid-column:2; }
+  .dashboard-page[data-home-layout="simple"][data-home-design="integrated"] .integrated-operations { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

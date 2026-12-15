@@ -1,0 +1,71 @@
+/* Counter screens use a slim masthead. Totals and ledgers keep their own emphasis. */
+@media screen {
+  :root .section-jump,.market-favorites {
+    display:inline-flex; align-items:center; justify-content:center; gap:.35rem;
+    min-height:44px; padding-inline:.55rem; font-size:.86rem; font-weight:700; color:var(--control-primary);
+  }
+  :root .section-jump:focus-visible,.market-favorites:focus-visible { outline:2px solid var(--control-focus); outline-offset:3px; }
+  :root :is(main,div)[dir=rtl] > [data-market] {
+    --storefront-on-hero:var(--ds-ink);
+    --storefront-hero-muted:var(--ds-muted);
+    color:var(--ds-ink); padding:.35rem 0 .85rem; border:none; border-bottom:1px solid var(--ds-line);
+    border-radius:0; background:none !important; border-color:var(--ds-line) !important; box-shadow:none !important;
+    gap:.6rem; overflow:visible;
+  }
+  :root :is(main,div)[dir=rtl] > [data-market] h1 {
+    font-size:clamp(1.25rem,5.6vw,1.7rem); line-height:1.45; color:var(--ds-ink) !important; margin:0;
+  }
+  :root :is(main,div)[dir=rtl] > [data-market] :is(.ui-feature-title,div:first-child) > .ui-depth-icon {
+    --depth-icon-size:46px; --depth-glyph-size:24px; border-radius:16px;
+    color:var(--control-primary); background:var(--control-soft); border:0; box-shadow:none;
+  }
+  :root :is(main,div)[dir=rtl] > [data-market] .ui-feature-title {
+    gap:.5rem .8rem; min-width:0; align-items:center;
+  }
+  :root [data-market] .market-tip { grid-column:1/-1; font-size:.84rem; color:var(--ds-muted); }
+  .market-tip > summary { display:flex; align-items:center; gap:.5rem; width:fit-content; min-height:44px; color:var(--control-primary); font-weight:700; cursor:pointer; }
+  .market-tip > summary::before { content:'+'; font-size:1.1rem; }
+  .market-tip[open] > summary::before { content:'−'; }
+  .market-tip p { line-height:1.8; margin-bottom:.35rem; }
+  .market-team-actions { flex:1 1 260px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; }
+  :root .employees-premium-page > [data-market] div p { color:var(--ds-muted) !important; }
+  :root .employees-premium-page > [data-market] .market-team-actions button {
+    padding:.45rem; color:var(--control-primary); background:var(--ds-surface); border:1px solid var(--ds-line);
+  }
+  :root .employees-premium-page > [data-market] .market-team-actions button:first-child { background:var(--control-primary); color:var(--control-ink); }
+  :root .quick-sale-page .premium-page-header button.quick-sale-summary {
+    background:var(--market-night) !important; border-radius:16px; box-shadow:none; padding:.6rem 1rem;
+    justify-content:space-around; flex:1 1 230px; overflow-wrap:anywhere; text-align:start;
+  }
+  :root .quick-sale-page .premium-page-header button.quick-sale-summary::after { content:'‹'; font-size:1.45rem; color:#a3f7df; }
+  .quick-sale-page .quick-sale-toolbar .mb-3 { margin-bottom:0; }
+  :root .quick-sale-page .quick-sale-toolbar .sale-search input { min-height:50px !important; background:var(--market-tint) !important; border-color:var(--control-primary); }
+  :root .quick-sale-page .quick-sale-toolbar { box-shadow:none; border-color:var(--market-rule); border-radius:18px; }
+  .market-favorites { border-radius:25px; border:1px solid var(--ds-line); flex:none; }
+  .market-favorites[aria-pressed=true] { background:var(--control-primary); color:var(--control-ink); }
+  :root .quick-sale-page #pos-product-results .quick-sale-product-card {
+    background:var(--ds-surface) !important; border:1px solid var(--market-rule); border-radius:16px; box-shadow:none;
+  }
+  :root .quick-sale-page #pos-product-results .quick-sale-product-card:focus-within { outline:2px solid var(--control-primary); }
+  :root .quick-sale-page #quick-sale-cart { border-radius:18px; box-shadow:none; border:1px solid var(--market-rule); }
+  .market-product-search input[type=search] { font-size:1rem; }
+  .market-product-search label:last-child { width:fit-content; background:none; border:0; box-shadow:none; padding-inline:.4rem; }
+  :root :is(.page-products,.page-inventory) .stock-stats {
+    gap:0; border:1px solid var(--market-rule); background:var(--ds-surface); border-radius:18px; overflow:hidden;
+  }
+  :root :is(.page-products,.page-inventory) .stock-stats > article {
+    padding:12px; background:none !important; border:0; border-radius:0; box-shadow:none !important;
+  }
+  :root :is(.page-products,.page-inventory) .stock-stats > article::before { display:none; }
+  :root :is(.page-products,.page-inventory) .stock-stats > article + article { border-inline-start:1px solid var(--market-rule); }
+  :root .page-inventory .stock-categories button { box-shadow:none; border-radius:16px; }
+  :root .page-inventory .market-stock-search { border-radius:18px; box-shadow:none; }
+  :root .page-debt .debt-jumps { align-items:stretch; }
+  :root .page-debt .debt-jumps button { border-radius:14px; min-height:48px; }
+  :root .page-debt .debt-jumps button:first-child { background:var(--control-primary); color:var(--control-ink); }
+  :root .page-cash .balance-feature { background:var(--market-night) !important; border-radius:20px; }
+  :root :is(.page-purchases,.page-cash,.page-debt,.page-returns,.employees-premium-page) > section:not(.balance-feature) { box-shadow:none !important; }
+  :root .page-cash #close-day { border-inline-start:4px solid var(--control-primary); }
+  :root .page-cash #record-expense { border-inline-start:4px solid var(--berry); }
+  :root .page-purchases .purchase-amount { min-width:0; background:var(--market-tint); border-radius:14px; }
+}

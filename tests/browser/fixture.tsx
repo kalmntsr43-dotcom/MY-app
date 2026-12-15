@@ -36,7 +36,7 @@ const product: Product = {
   unit: 'piece', unitsPerCarton: 12, retailPrice: 150, wholesalePrice: 130,
   reorderLevel: 2, archived: false, createdAt: timestamp, updatedAt: timestamp,
 }
-function PreviewBar({ picker = false }: { picker?: boolean }) {
+export function PreviewBar({ picker = false }: { picker?: boolean }) {
   const [current, choose] = useState(store)
   const [layout, change] = useState<'phone' | 'desktop'>('phone')
   const context = {

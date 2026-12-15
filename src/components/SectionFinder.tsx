@@ -5,7 +5,7 @@ import type { Store } from '../domain/types'
 import { dailyActions, type getWorkspaceNavigation } from './workspaceNavigation'
 
 function simplify(text: string) {
-  return text.trim().replace(/[أإآ]/g,'ا').replace(/[\u0640\u064b-\u065f]/g,'').replace(/ة/g,'ه')
+  return text.trim().normalize('NFD').replace(/\p{M}|ـ/gu,'').replace(/ة/g,'ه')
 }
 
 /** Search only links already offered to this role, store and connectivity mode. */

@@ -1,3 +1,4 @@
+import { SectionJump } from '../../components/SectionJump'
 import { useSaleLayout, useProductPageSize } from '../../components/saleLayoutPreference'
 import { escapeHtml } from '../../components/escapeHtml'
 import { useScopedFlag } from '../../components/useScopedFlag'
@@ -273,7 +274,8 @@ function ScopedQuickSaleScreen({ store }: Props) {
   const lookupBarcode = useMemo(() => createProductBarcodeLookup(products), [products])
   const lookupVariantBarcode = useMemo(() => createVariantBarcodeLookup(productVariants), [productVariants])
   const searchCatalog = useMemo(() => createPosProductSearch(products), [products])
-  const filtered = useMemo(() => searchCatalog(search), [searchCatalog, search])
+  const [onlyFavorites, setOnlyFavorites] = useState(false)
+  const matches = useMemo(() => searchCatalog(search), [searchCatalog, search])
 
   const parsedDiscount = (() => {
     try { return parseIntegerAmount(discount || '0') } catch { return null }
@@ -307,6 +309,8 @@ function ScopedQuickSaleScreen({ store }: Props) {
   }
 
   const favoriteIds = useMemo(() => new Set(favorites), [favorites])
+  const filtered = useMemo(() => onlyFavorites ? matches.filter(item => favoriteIds.has(item.id)) : matches,
+    [matches, favoriteIds, onlyFavorites])
   const toggleFavorite = useCallback((productId: string) => {
     const next = favoriteIds.has(productId)
       ? favorites.filter(id => id !== productId)
@@ -767,14 +771,15 @@ function ScopedQuickSaleScreen({ store }: Props) {
     <main dir="rtl" className="quick-sale-page mx-auto w-full max-w-[1500px] px-3 py-5 sm:px-5 md:px-7 lg:px-8" inert={!!variantPickerProduct || paymentOpen}>
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       {!recoveryReady && <button type="button" disabled={saving} onClick={() => setRecoveryRevision(value => value + 1)} className="ui-button ui-button-secondary">إعادة التحقق من المسودات</button>}
-      <header className="premium-page-header flex flex-wrap items-end justify-between gap-3">
+      <header data-market="sale" className="premium-page-header flex flex-wrap items-end justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3"><DepthIcon icon={ShoppingCart} kind="sale" size="feature" /><div className="min-w-0">
           <p className="text-xs font-extrabold text-ds-action">نقطة البيع</p>
           <h1 className="mt-1 text-2xl font-black text-ds-ink dark:text-slate-100">{creditEntry ? 'تسجيل بيع آجل' : 'البيع السريع'}</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{creditEntry ? 'أضف الأصناف، ثم اختر العميل وحدد النقد والآجل في خيارات الدفع.' : activityPresentation[store.activity].saleHint}</p>
+          {!creditEntry && <details className="market-tip"><summary>طريقة البيع</summary><p>{activityPresentation[store.activity].saleHint}</p></details>}
+          {creditEntry && <p className="mt-1 text-sm">أضف الأصناف، ثم اختر العميل وحدد النقد والآجل في خيارات الدفع.</p>}
           {creditEntry && <button type="button" className="ui-button ui-button-secondary mt-2 text-xs" onClick={() => navigate('/pos', { replace: true })}>الانتقال إلى البيع العادي</button>}
         </div></div>
-        <div className="quick-sale-summary flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-[0_3px_14px_rgba(15,34,56,0.04)] dark:border-slate-700 dark:bg-ds-surface">
+        <SectionJump target="quick-sale-cart" className="quick-sale-summary flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-[0_3px_14px_rgba(15,34,56,0.04)] dark:border-slate-700 dark:bg-ds-surface">
           <div className="text-start">
             <p className="text-[11px] font-bold text-slate-500">أصناف السلة</p>
             <p id="quick-sale-header-line-count" className="text-lg font-black tabular-nums text-ds-ink dark:text-white" aria-live="polite" aria-atomic="true">{lines.length.toLocaleString('en-US')}</p>
@@ -784,9 +789,10 @@ function ScopedQuickSaleScreen({ store }: Props) {
             <p className="text-[11px] font-bold text-slate-500">الإجمالي الحالي</p>
             <p className="text-lg font-black tabular-nums text-ds-action">{formatMoney(total)}</p>
           </div>
-        </div>
+        </SectionJump>
       </header>
       <div className="quick-sale-toolbar mt-3">
+          <div className="sale-search flex items-center gap-2"><Search size={20} aria-hidden="true" /><input id="pos-product-search" enterKeyHint="search" className="quick-sale-search ui-field !min-h-[58px] flex-1 text-sm" placeholder="بحث عن منتج أو باركود..." aria-label="بحث المنتجات بالاسم أو الباركود" aria-controls="pos-product-results" aria-describedby="pos-product-count" value={search} onChange={(event) => { setSearch(event.target.value); setVisiblePages(1) }} />{search && <button type="button" className="ui-button ui-button-secondary shrink-0" onClick={() => { setSearch(""); setVisiblePages(1) }} aria-label="مسح البحث">مسح</button>}</div>
           <div className="mb-3">
             {!paymentOpen && <BarcodeScanner label="تصوير الباركود" onResult={handleBarcode} onError={(message) => setError(message)} />}
             {error && <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}
@@ -796,7 +802,6 @@ function ScopedQuickSaleScreen({ store }: Props) {
               </button>
             )}
           </div>
-          <div className="sale-search flex items-center gap-2"><Search size={20} aria-hidden="true" /><input id="pos-product-search" className="quick-sale-search ui-field !min-h-[58px] flex-1 text-sm" placeholder="بحث عن منتج أو باركود..." aria-label="بحث المنتجات بالاسم أو الباركود" aria-controls="pos-product-results" aria-describedby="pos-product-count" value={search} onChange={(event) => { setSearch(event.target.value); setVisiblePages(1) }} />{search && <button type="button" className="ui-button ui-button-secondary shrink-0" onClick={() => { setSearch(""); setVisiblePages(1) }} aria-label="مسح البحث">مسح</button>}</div>
       </div>
       <div className="sale-layout" data-sale-layout={saleLayout}>
         <section className="quick-sale-catalog-pane">
@@ -807,6 +812,10 @@ function ScopedQuickSaleScreen({ store }: Props) {
           )}
           <div className="mb-3 mt-4 flex items-center justify-between gap-2 px-1">
             <p className="text-sm font-bold text-slate-700">{search.trim() ? 'نتائج البحث' : 'منتجات المحل'} <span id="pos-product-count" className="font-normal text-slate-500" aria-live="polite" aria-atomic="true">({filtered.length})</span></p>
+            {(favorites.length > 0 || onlyFavorites) && <button type="button" className="market-favorites"
+              aria-pressed={onlyFavorites} onClick={() => { setOnlyFavorites(value => !value); setVisiblePages(1) }}>
+              <Star size={16} aria-hidden="true" /> المفضلة
+            </button>}
           </div>
           {productsLoading ? (
             <div className="rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-8 text-center text-sm text-[var(--ds-muted)]" role="status">جارٍ تحميل المنتجات...</div>
@@ -814,9 +823,11 @@ function ScopedQuickSaleScreen({ store }: Props) {
             <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert">{productsLoadError}</div>
           ) : filtered.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[var(--ds-line)] bg-[var(--ds-surface)] p-8 text-center">
-              <p className="font-bold text-[var(--ds-ink)]">{search.trim() ? 'لا توجد منتجات مطابقة' : 'لا توجد منتجات في هذا المحل بعد'}</p>
+              <p className="font-bold text-[var(--ds-ink)]">{onlyFavorites ? 'لا توجد أصناف مفضلة مطابقة' : search.trim() ? 'لا توجد منتجات مطابقة' : 'لا توجد منتجات في هذا المحل بعد'}</p>
+              {onlyFavorites ? <button type="button" className="ui-button ui-button-secondary mt-3" onClick={() => setOnlyFavorites(false)}>عرض كل النتائج</button> : <>
               <p className="mt-2 text-sm text-[var(--ds-muted)]">{search.trim() ? 'جرّب اسماً آخر أو امسح البحث.' : 'أضف منتجاتك أولاً لتظهر هنا وتبدأ البيع.'}</p>
               {!search.trim() && canOpenWorkspaceRoute(store.role, '/products') && <button type="button" className="ui-button ui-button-primary mt-3" onClick={() => navigate('/products?create=1')}>إضافة منتج</button>}
+              </>}
             </div>
           ) : (
           <>
@@ -832,8 +843,9 @@ function ScopedQuickSaleScreen({ store }: Props) {
         </section>
 
         <aside id="quick-sale-cart" tabIndex={-1} className="quick-sale-cart min-w-0 scroll-mt-24 border p-4 lg:sticky lg:top-24 lg:self-start">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-base font-black text-[var(--ds-ink)]"><DepthIcon icon={Wallet} kind="collect" size="metric" />الفاتورة</h2>
+            <SectionJump target="pos-product-search">عودة للبحث</SectionJump>
             <span className="rounded-lg bg-[var(--control-soft)] px-3 py-1.5 text-xs font-extrabold text-[var(--control-primary)]">{lines.length} أصناف</span>
           </div>
           {lines.length === 0 ? (

@@ -440,7 +440,7 @@ export function PurchasesScreen({ store }: Props) {
     <main dir="rtl" className="page-purchases premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       {!recoveryReady && <button type="button" disabled={saving} onClick={() => setRecoveryRevision(value => value + 1)} className="ui-button ui-button-secondary">إعادة التحقق من المسودات</button>}
-      <div className="premium-page-header flex flex-wrap items-center justify-between gap-3">
+      <div data-market="purchases" className="premium-page-header flex flex-wrap items-center justify-between gap-3">
         <FeatureTitle icon={Truck} kind="purchase" eyebrow="التوريد وإدارة تكلفة البضاعة" title="المشتريات والموردون">
           أنشئ فاتورة واضحة، راجع تكاليف الأصناف، ثم طابق المدفوع والمتبقي للمورد.
         </FeatureTitle>

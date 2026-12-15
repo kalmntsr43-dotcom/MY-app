@@ -365,7 +365,7 @@ export function DebtScreen({ store }: Props) {
       {statementError && <p role="alert" className="mb-3 rounded-xl border border-notice-200 bg-notice-50 p-3 text-sm text-notice-800 dark:border-notice-800 dark:bg-notice-950/40 dark:text-notice-200">كشف الحساب يحتاج إلى مراجعة: {statementError}. أوقفنا الطباعة والمشاركة حتى تتم المطابقة.</p>}
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       {hasRecoveredPayment && <p className="mt-3 rounded-xl border border-notice-300 bg-notice-50 p-3 text-sm text-notice-900 dark:border-notice-800 dark:bg-notice-950/30 dark:text-notice-200" role="status">توجد عملية تسديد معلقة. راجع بياناتها قبل المتابعة؛ تم تعطيل تبديل الحساب واختصارات تعبئة كامل الرصيد مؤقتاً.</p>}
-      <header className="premium-page-header flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+      <header data-market="debt" className="premium-page-header flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <FeatureTitle icon={HandCoins} kind="credit" eyebrow="إدارة الحسابات والتحصيل" title="العملاء والديون">
           اعرف المستحقات بسرعة، وسجّل التسديد، وتابع التواصل مع العملاء من مساحة واحدة.
         </FeatureTitle>

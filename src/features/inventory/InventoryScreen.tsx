@@ -266,7 +266,7 @@ export function InventoryScreen({ store }: Props) {
   return (
     <main dir="rtl" className={`page-inventory premium-inventory-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
-      <header className="premium-page-header"><div className="flex min-w-0 items-start gap-3"><DepthIcon icon={Boxes} kind="stock" size="feature" /><div className="min-w-0"><p className="text-xs font-bold text-ds-action">متابعة الأصناف والكميات</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-ds-ink dark:text-slate-100">المخزون والجرد</h1><p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">صورة واضحة لما تملكه في المحل، وما يحتاج إلى إعادة طلب أو مراجعة.</p></div></div></header>
+      <header data-market="stock" className="premium-page-header"><div className="flex min-w-0 items-start gap-3"><DepthIcon icon={Boxes} kind="stock" size="feature" /><div className="min-w-0"><p className="text-xs font-bold text-ds-action">متابعة الأصناف والكميات</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-ds-ink dark:text-slate-100">المخزون والجرد</h1><p className="mt-1 text-sm">ابحث عن صنف أو صفِّ الكميات حسب حالة المخزون.</p></div></div></header>
 
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">جارٍ تحميل بيانات المخزون...</p>}
       {!loading && loadError && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert"><span>تعذر تحميل بيانات المخزون: {loadError}. أعد المحاولة لتحديث الكميات والحركات.</span><button type="button" className="ui-button ui-button-secondary" onClick={() => void reload()}>إعادة تحميل المخزون</button></div>}
@@ -294,6 +294,17 @@ export function InventoryScreen({ store }: Props) {
       )}
       {dataReady && products.length > 0 && (
         <section className="mt-5" aria-label="تصنيفات المخزون">
+          <div className="ui-surface market-stock-search mb-4 space-y-3 rounded-2xl p-3">
+              <label className="block text-sm font-bold">البحث في المخزون
+                <input type="search" value={stockQuery} onChange={(event) => setStockQuery(event.target.value)} placeholder="اسم الصنف" className="ui-field mt-2" />
+              </label>
+              <div role="group" className="flex flex-wrap gap-2" aria-label="حالة المخزون">
+                {([{ id: 'all', label: 'الكل' }, { id: 'attention', label: 'تحتاج متابعة' }, { id: 'low', label: 'ناقصة' }, { id: 'empty', label: 'نفد المخزون' }] as const).map((filter) => (
+                  <button key={filter.id} type="button" aria-pressed={stockFilter === filter.id} onClick={() => setStockFilter(filter.id)} className={`ui-button text-sm ${stockFilter === filter.id ? 'ui-button-primary' : 'ui-button-secondary'}`}>{filter.label}{filter.id === 'empty' ? ` · ${emptyStockCount}` : filter.id === 'low' ? ` · ${lowStockCount}` : filter.id === 'attention' ? ` · ${inventorySummary.attentionProductCount}` : ''}</button>
+                ))}
+              </div>
+              <p className="text-xs text-slate-500">يمكن الجمع بين التصنيف والبحث وحالة المخزون.</p>
+          </div>
           <div className="mb-3 flex items-center justify-between gap-3">
             <div><p className="text-xs font-bold text-ds-action">تصفح حسب النوع</p><h2 className="mt-1 text-lg font-extrabold text-ds-ink dark:text-slate-100">تصنيفات المخزون</h2></div>
             <span className="text-xs text-slate-500">{categories.length} تصنيفات نشطة</span>
@@ -312,17 +323,7 @@ export function InventoryScreen({ store }: Props) {
               )
             })}
           </div>
-          <div className="ui-surface mt-5 space-y-3 rounded-2xl p-3">
-              <label className="block text-sm font-bold">البحث في المخزون
-                <input type="search" value={stockQuery} onChange={(event) => setStockQuery(event.target.value)} placeholder="اسم الصنف" className="ui-field mt-2" />
-              </label>
-              <div role="group" className="flex flex-wrap gap-2" aria-label="حالة المخزون">
-                {([{ id: 'all', label: 'الكل' }, { id: 'attention', label: 'تحتاج متابعة' }, { id: 'low', label: 'ناقصة' }, { id: 'empty', label: 'نفد المخزون' }] as const).map((filter) => (
-                  <button key={filter.id} type="button" aria-pressed={stockFilter === filter.id} onClick={() => setStockFilter(filter.id)} className={`ui-button text-sm ${stockFilter === filter.id ? 'ui-button-primary' : 'ui-button-secondary'}`}>{filter.label}{filter.id === 'empty' ? ` · ${emptyStockCount}` : filter.id === 'low' ? ` · ${lowStockCount}` : filter.id === 'attention' ? ` · ${inventorySummary.attentionProductCount}` : ''}</button>
-                ))}
-              </div>
-              <p className="text-xs text-slate-500">يمكن الجمع بين التصنيف والبحث وحالة المخزون.</p>
-          </div>
+
           <div className="mb-3 mt-6 flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-bold text-ds-ink dark:text-slate-100">{selectedCategory === 'الكل' ? 'جميع الأصناف' : `مخزون ${selectedCategory}`}</h2>
             <span className="text-xs text-slate-500">{displayedProducts.length} صنف</span>

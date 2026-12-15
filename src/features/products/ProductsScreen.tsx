@@ -472,14 +472,28 @@ export function ProductsScreen({ store }: Props) {
 
   return (
     <main dir="rtl" className="page-products mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
-      <header className="premium-page-header flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-center sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
+      <header data-market="catalog" className="premium-page-header flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-center sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="flex min-w-0 items-start gap-3"><DepthIcon icon={Package} kind="products" size="feature" /><div className="min-w-0">
           <p className="text-xs font-extrabold tracking-wide text-ds-action dark:text-teal-300">{store.activity === 'restaurant' ? 'مخزون المطعم' : activityPresentation[store.activity].label}</p>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-ds-ink dark:text-slate-100 sm:text-[1.75rem]">{store.activity === 'restaurant' ? 'المكونات والمستلزمات' : activityPresentation[store.activity].products}</h1>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500 dark:text-slate-400">{activityPresentation[store.activity].productHint}. جميع التصنيفات متاحة.</p>
+          <details className="market-tip"><summary>دليل الأصناف والوحدات</summary>
+            <p>{activityPresentation[store.activity].productHint}. جميع التصنيفات متاحة.</p>
+            <p><strong>مثال توضيحي:</strong> إذا احتوى الكرتون على 24 حبة، سجّل العدد 24 وضع باركود الكرتون في خانته. يبقى المخزون محسوباً بالحبات.</p>
+          </details>
         </div></div>
         <button type="button" className="ui-button ui-button-primary shrink-0" disabled={busy !== null || formOpen} aria-expanded={formOpen} aria-controls={formOpen ? 'product-editor' : undefined} onClick={openNew}><span aria-hidden="true" className="text-xl leading-none">＋</span> {store.activity === 'restaurant' ? 'إضافة مكوّن أو مستلزم' : 'إضافة منتج'}</button>
       </header>
+      <div className="market-product-search mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <label className="relative block">
+          <span className="sr-only">البحث في المنتجات</span>
+          <span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-lg text-slate-400">⌕</span>
+          <input type="search" aria-label="البحث في المنتجات بالاسم أو الباركود أو التصنيف" className="ui-field !min-h-13 !py-3 !ps-11 !pe-4 text-sm" placeholder="ابحث بالاسم أو الباركود أو التصنيف..." value={search} onChange={(event) => setSearch(event.target.value)} />
+        </label>
+        <label className="flex min-h-13 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-[0_3px_12px_rgba(16,36,58,0.025)] dark:border-slate-700 dark:bg-ds-surface dark:text-slate-200">
+          <input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
+          إظهار المؤرشفة
+        </label>
+      </div>
 
       {(error || notice) && <p className={`mt-4 rounded-xl px-4 py-3 text-sm ${error ? 'border border-red-200 bg-red-50 text-red-800' : 'border border-emerald-200 bg-emerald-50 text-emerald-800'}`} role={error ? 'alert' : 'status'}>{error || notice}</p>}
 
@@ -538,21 +552,7 @@ export function ProductsScreen({ store }: Props) {
 
       {loading && <p className="mt-4 rounded-xl bg-[var(--ds-surface-soft)] px-4 py-3 text-sm text-[var(--ds-muted)]" role="status" aria-live="polite">جارٍ تحميل المنتجات...</p>}
       {!loading && loadError && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert"><span className="min-w-0 break-words">{loadError}</span><button type="button" className="ui-button ui-button-secondary" onClick={() => void reload()}>إعادة تحميل المنتجات</button></div>}
-      <aside className="mt-3 flex gap-3 rounded-2xl border border-teal-100 bg-teal-50/70 px-4 py-3 text-sm leading-6 text-teal-950 dark:border-teal-300/15 dark:bg-teal-300/[0.06] dark:text-teal-100">
-        <span className="mt-0.5 shrink-0 font-black" aria-hidden="true">i</span>
-        <p><strong>مثال توضيحي:</strong> إذا احتوى الكرتون على 24 حبة، سجّل العدد 24 وضع باركود الكرتون في خانته. يبقى المخزون محسوباً بالحبات.</p>
-      </aside>
-      <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <label className="relative block">
-          <span className="sr-only">البحث في المنتجات</span>
-          <span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-lg text-slate-400">⌕</span>
-          <input aria-label="البحث في المنتجات بالاسم أو الباركود أو التصنيف" className="ui-field !min-h-13 !py-3 !ps-11 !pe-4 text-sm" placeholder="ابحث بالاسم أو الباركود أو التصنيف..." value={search} onChange={(event) => setSearch(event.target.value)} />
-        </label>
-        <label className="flex min-h-13 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-[0_3px_12px_rgba(16,36,58,0.025)] dark:border-slate-700 dark:bg-ds-surface dark:text-slate-200">
-          <input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
-          إظهار المؤرشفة
-        </label>
-      </div>
+
 
       {formOpen ? (
         <section id="product-editor" tabIndex={-1} style={{ scrollMarginTop: "calc(var(--workspace-header-height, 68px) + 16px)" }} aria-labelledby="product-editor-title" className="ui-surface mt-5 min-w-0 rounded-2xl p-4 sm:p-6">

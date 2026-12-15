@@ -222,7 +222,7 @@ function ScopedCashScreen({ store }: Props) {
   return (
     <main dir="rtl" className={`page-cash premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
-      <header className="premium-page-header flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+      <header data-market="cash" className="premium-page-header flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <FeatureTitle icon={Wallet} kind="collect" eyebrow="إدارة النقد اليومي" title="الصندوق">
           تابع الرصيد وسجّل المصروفات والسحوبات. تنتهي الفترة تلقائياً منتصف الليل بتوقيت اليمن؛ مطابقة النقد تبقى منفصلة.
         </FeatureTitle>

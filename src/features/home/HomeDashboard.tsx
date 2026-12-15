@@ -1,3 +1,4 @@
+import { SectionJump } from '../../components/SectionJump'
 import { activityPresentation } from '../../components/activityPresentation'
 import { useState } from 'react'
 import { useDashboardSummary } from './useDashboardSummary'
@@ -49,6 +50,7 @@ export function HomeDashboard({ store, offline = false }: Props) {
     const Icon = action.icon
     return (
       <Link to={action.to} data-operation={action.id} className={`daily-gateway-card ${action.id === 'sale' ? 'daily-gateway-card--primary' : ''}`}>
+        {action.id === 'sale' && <img src="/market-at-dawn.svg" alt="" className="market-sale-art" width="152" height="115" />}
         <span className="ui-depth-icon daily-gateway-icon" data-kind={action.id === 'debt' ? 'credit' : action.id === 'close' ? 'collect' : action.id} aria-hidden="true"><Icon /></span>
         <span className="daily-gateway-copy">
           <strong>{titles[action.id] ?? action.title}</strong>
@@ -80,7 +82,7 @@ export function HomeDashboard({ store, offline = false }: Props) {
     <div dir="rtl" className="dashboard-page" data-home-layout="simple" data-home-design="integrated" data-home-variant="raised">
       <header className="home-welcome">
         <div className="min-w-0">
-          <p>نظرة على تجارتك · <span data-activity-label>{activityPresentation[store.activity].label}</span></p>
+          <p><span data-activity-label>{activityPresentation[store.activity].label}</span></p>
           <h1>{store.name}</h1>
         </div>
         <span><CalendarDays size={17} aria-hidden="true" />{today}</span>
@@ -88,8 +90,8 @@ export function HomeDashboard({ store, offline = false }: Props) {
       <div className="home-layout">
         <section className="daily-gateway" data-hints={showHints} aria-labelledby="work-shortcuts-title">
           <div className="home-section-head">
-            <h2 id="work-shortcuts-title" className="daily-gateway-title !mb-0">{restaurant ? 'عمليات المطعم' : 'العمليات اليومية'}</h2>
-            <span>اختصارات مباشرة</span>
+            <h2 id="work-shortcuts-title" tabIndex={-1} className="daily-gateway-title !mb-0">{restaurant ? 'عمليات المطعم' : 'العمليات اليومية'}</h2>
+            {canViewSummary && <SectionJump target="home-today">ملخص اليوم <ChevronDown size={16} aria-hidden="true" /></SectionJump>}
           </div>
           <ul className="daily-gateway-list">
             {daily.filter(action => action.id === 'sale').map(action => <li key={action.id} className="daily-feature daily-sale">{renderAction(action)}</li>)}
@@ -130,9 +132,10 @@ export function HomeDashboard({ store, offline = false }: Props) {
           </div>}
         </section>
 
-        {canViewSummary && <section className="home-day" aria-labelledby="today-summary-title" aria-busy={loading}>
+        {canViewSummary && <section id="home-today" tabIndex={-1} className="home-day" aria-labelledby="today-summary-title" aria-busy={loading}>
           <div className="day-copy">
             <h2 id="today-summary-title"><span className="sr-only">ملخص حركة اليوم: </span>مبيعات اليوم</h2>
+            <SectionJump target="work-shortcuts-title" className="market-back-to-work">العمليات اليومية</SectionJump>
             {loading ? (
               <div role="status" aria-label="جارٍ تحميل ملخص المحل">جارٍ تحميل ملخص المحل…</div>
             ) : error ? (
