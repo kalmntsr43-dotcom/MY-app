@@ -1,5 +1,5 @@
 import { SectionJump } from '../../components/SectionJump'
-import { InvoiceImport, type ImportedDraft } from '../purchases/InvoiceImport'
+import { InvoiceImport, type ImportedDraft } from '../purchases/PurchaseInvoiceReview'
 import { normalizeSupplierInvoiceReference } from '../purchases/invoiceImport'
 import { useSaleLayout } from '../../components/saleLayoutPreference'
 import { useMemo, useState } from 'react'

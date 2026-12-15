@@ -1,4 +1,4 @@
-import { InvoiceImport, type ImportedDraft } from './InvoiceImport'
+import { InvoiceImport, type ImportedDraft } from './PurchaseInvoiceReview'
 import { InlinePurchaseProduct } from './InlinePurchaseProduct'
 import { importedPurchaseKey, normalizeSupplierInvoiceReference } from './invoiceImport'
 import { useReadSnapshot } from '../../components/useReadSnapshot'
