@@ -28,7 +28,7 @@ async function shot(name,width=390,height=844,dark=false,keep=false) {
   console.log('VIEW',name,width,height,overflow)
   const bytes=await page.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:69,animations:'disabled'})
   // Inline thumbnails keep review possible on clients without ZIP support.
-  if (!['auth','account','home','reset','join','darkHome','settings','admin','pharmacy','sale','importer','queue','review','bigHome','chart','electronics','clothing','perfume','household','wholesale','mixed','settingsDark','cashDark','saleDesk','bar','restaurant','smallSale','picker','setup'].includes(name)) return
+  if (!['expenses','closing','collection','pay','staff','document','image','smallSale','saleDesk','bigHome','cashDark','auth','night','setup','account','picker','settings','admin','darkHome','sale','home','chart','queue','review','importer','pharmacy','restaurant'].includes(name)) return
   for(const part of bytes.toString('base64').match(/.{1,6000}/g)) console.log('THUMB/'+name+'/'+part)
 }
 try {
@@ -58,6 +58,20 @@ try {
   const positionImport = () => page.locator('.invoice-workspace').evaluate(el=>el.scrollIntoView({block:'start'}))
   await positionImport()
   await shot('importer',390,844,false,true)
+  const documentPage = await browser.newPage({viewport:{width:480,height:260}})
+  await documentPage.setContent('<html lang="ar" dir="rtl"><body style="font:22px sans-serif;padding:20px;color:#193555"><strong>فاتورة اختبار · ٠٢٥</strong><hr><p>صنف المتصفح &nbsp; × ٢ &nbsp; ١٠٠ ر.ي</p><hr>المجموع &nbsp; ٢٠٠ ر.ي</body></html>')
+  const photo = await documentPage.screenshot()
+  const pdf = await documentPage.pdf({width:'480px',height:'260px'})
+  await documentPage.close()
+  for (const [label,name,mimeType,buffer,frame] of [['معرض الصور','صورة.png','image/png',photo,'image'],['PDF','فاتورة.pdf','application/pdf',pdf,'document']]) {
+    const selectFile = page.waitForEvent('filechooser')
+    await page.getByRole('button',{name:label,exact:true}).click()
+    await (await selectFile).setFiles({name,mimeType,buffer})
+    await positionImport()
+    if(frame==='document') await page.locator('.invoice-pages figcaption').filter({hasText:'الأولى'}).waitFor({timeout:16000})
+    await shot(frame,390,844,false,true)
+    await page.getByRole('button',{name:'إزالة '+name,exact:true}).click()
+  }
   const picked = page.waitForEvent('filechooser')
   await page.getByRole('button',{name:'ملفات متعددة',exact:true}).click()
   const csv = Buffer.from('الصنف,الباركود,الكمية,الوحدة,التكلفة,الإجمالي\nصنف المتصفح,987654321,2,حبة,100,200\n')
@@ -68,6 +82,25 @@ try {
   await page.locator('.invoice-checks').waitFor()
   await positionImport()
   await shot('review',390,844,true,true)
+  await route('/debts')
+  await page.locator('.debt-jumps button').filter({hasText:'تحصيل دين'}).click()
+  await page.waitForTimeout(400)
+  await shot('collection',390,844,false,true)
+  await route('/cash')
+  await page.locator('button[aria-controls="record-expense"]').click()
+  await shot('expenses',390,844,false,true)
+  await page.locator('button[aria-controls="close-day"]').click()
+  await shot('closing',390,844,false,true)
+  await page.evaluate(async () => {
+    const {db} = await import('/src/data/db.ts')
+    const timestamp = new Date().toISOString()
+    await db.employees.put({id:'design-fixture',storeId:'stage3-browser',fullName:'موظف المعاينة',jobTitle:'بائع',status:'active',createdAt:timestamp,updatedAt:timestamp})
+  })
+  await route('/employees')
+  await page.locator('.staff-jumps').evaluate(el=>el.scrollIntoView({block:'center'}))
+  await shot('staff',390,844,false,true)
+  await page.locator('.staff-jumps [aria-controls="staff-movement"]').click()
+  await shot('pay',390,844,false,true)
   await route('/test-admin-guide')
   await shot('admin')
   await route('/reports')

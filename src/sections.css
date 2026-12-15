@@ -44,7 +44,14 @@
   }
   :root .page-admin > header.market-platform-title > div:last-child { background:transparent !important; color:white; min-width:0; border:0; box-shadow:none; }
   :root .page-settings .market-settings-group .settings-palette-preview button:last-child { grid-column:auto; }
-  :root.dark .quick-sale-page[dir=rtl] > .premium-page-header[data-market="sale"] { background:none !important; }
+  :root.dark main[dir=rtl]:is(.quick-sale-page,.premium-finance-page,.page-cash,.page-debt,.page-purchases,.page-returns) > header.premium-page-header[data-market] { background:none !important; }
+  .employees-premium-page [id^="staff-"] { scroll-margin-top:calc(var(--workspace-header-height,68px) + 16px); }
+  .staff-jumps { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr)); gap:5px; margin-top:1rem; }
+  .staff-jumps .section-jump { background:var(--market-tint); border-radius:12px; }
+  .staff-jumps .section-jump:hover { background:var(--control-soft); }
+  .staff-context { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.35rem; padding-bottom:.4rem; margin-bottom:.8rem; border-bottom:1px solid var(--market-rule); }
+  .staff-context bdi { font-weight:700; overflow-wrap:anywhere; color:var(--ds-ink); }
+  :root .staff-context .section-jump { text-decoration:underline; text-underline-offset:4px; }
   :root .page-inventory .stock-stats > article::after { display:none; }
   .market-platform-title img { flex:none; width:48px; border-radius:16px; }
   :root .page-admin .market-platform-title h1 { font-size:1.35rem; margin-block:.5rem; color:white !important; }

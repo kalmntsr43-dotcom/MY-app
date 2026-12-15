@@ -233,7 +233,7 @@ function ScopedCashScreen({ store }: Props) {
       </header>
 
       <nav aria-label="إجراءات الصندوق" className="mt-3 grid grid-cols-2 gap-2">
-        <button type="button" className="ui-button ui-button-secondary" onClick={() => { const target = document.getElementById('record-expense'); target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'start', behavior: 'instant' }) }}>مصروف أو سحب شخصي</button>
+        <button type="button" aria-controls="record-expense" className="ui-button ui-button-secondary" onClick={() => { const target = document.getElementById('record-expense'); target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'start', behavior: 'instant' }) }}>مصروف أو سحب شخصي</button>
         <button type="button" className="ui-button ui-button-secondary" onClick={() => { const target = document.getElementById('close-day'); target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'start', behavior: 'instant' }) }} aria-controls="close-day">انتقل إلى قسم الإقفال</button>
       </nav>
       {loading && <p role="status" className="mt-4 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-3 text-sm text-[var(--ds-muted)]">جارٍ تحميل أرصدة الصندوق وحركاته...</p>}
